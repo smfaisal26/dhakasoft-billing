@@ -262,6 +262,7 @@ class Billing
             $stats['invoices']++;
         }
         Domain::where('status', 'active')->whereDate('expiry_date', '<', $today)->update(['status' => 'expired']);
+        $this->domains->applyAutoRenewAll();
 
         // 2. Reminders (due soon or overdue, at most once every 3 days)
         $remindHorizon = $today->copy()->addDays((int) Setting::get('reminder_days_before_due'));

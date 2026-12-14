@@ -18,6 +18,16 @@ class LogicBoxesRegistrar implements Registrar
         return 'logicboxes';
     }
 
+    public function supportsRegistration(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Renewals are placed by billing through renew(), so the registrar's own auto-renewal stays off.
+     */
+    public function setAutoRenew(Domain $domain, bool $enabled): void {}
+
     private function baseUrl(): string
     {
         return config('registrar.logicboxes.test_mode') ? 'https://test.httpapi.com/api/' : 'https://httpapi.com/api/';

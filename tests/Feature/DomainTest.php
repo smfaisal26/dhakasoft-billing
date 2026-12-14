@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Billing;
+use App\Services\Registrars\DomainManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -139,5 +140,61 @@ class DomainTest extends TestCase
         $this->actingAs($admin)->get(route('admin.tlds'))->assertOk()->assertSee('com.bd');
         $this->actingAs($admin)->post(route('admin.tlds.store'), ['tld' => '.shop', 'register_price' => 500, 'renew_price' => 2500, 'active' => 1])->assertRedirect();
         $this->assertNotNull(TldPrice::where('tld', 'shop')->first());
+    }
+
+    public function test_sav_paid_order_waits_for_manual_purchase_and_admin_activation_links_it(): void
+    {
+        config(['registrar.driver' => 'sav', 'registrar.sav.api_key' => 'SAVKEY']);
+        Http::fake([
+            'rdap.org/*' => Http::response([], 404),
+            'api.sav.com/*' => Http::response(['status' => 'success']),
+        ]);
+        $this->get(route('domains.search', ['domain' => 'rahimshop']))->assertOk();
+        $domain = $this->orderAndPay('rahimshop.com');
+
+        $this->assertSame('pending', $domain->status);
+        $this->assertStringContainsString('by hand', $domain->registrar_log);
+
+        $admin = User::where('role', 'admin')->first();
+        $this->actingAs($admin)->get(route('admin.domains.show', $domain))->assertOk()->assertDontSee('রেজিস্টার</button>', false);
+        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => now()->addYear()->toDateString(), 'recurring_amount' => 1650])->assertRedirect();
+
+        $domain->refresh();
+        $this->assertSame('sav', $domain->registrar);
+        $this->assertTrue($domain->registrar_auto_renew);
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'update_domain_auto_renewal') && str_contains($r->url(), 'enabled=1') && $r->hasHeader('APIKEY', 'SAVKEY'));
+
+        $this->actingAs($this->client)->post(route('client.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com']])->assertRedirect();
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'update_domain_nameservers') && str_contains($r->url(), 'ns_2=ns2.cloudflare.com'));
+    }
+
+    public function test_sav_auto_renew_turns_off_when_unpaid_and_back_on_after_payment(): void
+    {
+        config(['registrar.driver' => 'sav', 'registrar.sav.api_key' => 'SAVKEY']);
+        Http::fake(['api.sav.com/*' => Http::response(['status' => 'success'])]);
+        Carbon::setTestNow('2027-01-05');
+        $domain = Domain::create(['user_id' => $this->client->id, 'domain' => 'old.com', 'status' => 'active', 'recurring_amount' => 1650, 'expiry_date' => '2027-01-10', 'registrar' => 'sav']);
+        $domain->forceFill(['registrar_auto_renew' => true])->save();
+
+        app(Billing::class)->runDaily(Carbon::parse('2027-01-05'));
+        $this->assertFalse($domain->fresh()->registrar_auto_renew);
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'enabled=0'));
+
+        app(Billing::class)->markInvoicePaid(Invoice::latest('id')->first());
+        $domain->refresh();
+        $this->assertSame('2028-01-10', $domain->expiry_date->toDateString());
+        $this->assertTrue($domain->registrar_auto_renew);
+    }
+
+    public function test_sav_unauthorized_is_logged_not_thrown(): void
+    {
+        config(['registrar.driver' => 'sav', 'registrar.sav.api_key' => 'SAVKEY']);
+        Http::fake(['api.sav.com/*' => Http::response(['error_message' => 'bad key'], 401)]);
+        $domain = Domain::create(['user_id' => $this->client->id, 'domain' => 'old.com', 'status' => 'active', 'recurring_amount' => 1650, 'expiry_date' => now()->addYear(), 'registrar' => 'sav']);
+
+        app(DomainManager::class)->applyAutoRenew($domain);
+
+        $this->assertNull($domain->fresh()->registrar_auto_renew);
+        $this->assertStringContainsString('whitelisted', $domain->fresh()->registrar_log);
     }
 }

@@ -23,12 +23,16 @@
             <h2 class="font-semibold mb-3">রেজিস্ট্রার অ্যাকশন</h2>
             @if($registrarEnabled)
                 <div class="flex flex-wrap gap-2 items-center">
-                    @foreach(['register' => ['রেজিস্টার', 'bg-emerald-600'], 'renew' => ['রিনিউ', 'bg-sky-600'], 'sync' => ['সিঙ্ক', 'bg-slate-600']] as $act => [$label, $color])
+                    @foreach(array_filter(['register' => ['রেজিস্টার', 'bg-emerald-600'], 'renew' => ['রিনিউ', 'bg-sky-600'], 'sync' => ['সিঙ্ক', 'bg-slate-600']], fn ($act) => $canRegister || $act === 'sync', ARRAY_FILTER_USE_KEY) as $act => [$label, $color])
                         <form method="POST" action="{{ route('admin.domains.action', $domain) }}" class="flex gap-1" @if($act !== 'sync') onsubmit="return confirm('রেজিস্ট্রার অ্যাকাউন্ট থেকে টাকা কাটবে। নিশ্চিত?')" @endif>@csrf<input type="hidden" name="action" value="{{ $act }}">
                             @if($act !== 'sync')<select name="years" class="border rounded px-1 text-xs">@for($y = 1; $y <= 5; $y++)<option>{{ $y }}</option>@endfor</select>@endif
                             <button class="{{ $color }} text-white rounded px-3 py-1.5 text-xs font-semibold">{{ $label }}</button></form>
                     @endforeach
                 </div>
+                @unless($canRegister)
+                    <p class="text-sm text-slate-500 mt-3">{{ $registrarName }} API দিয়ে কেনা/রিনিউ হয় না। ডোমেইনটা {{ $registrarName }}-এ কিনে বাম পাশে স্ট্যাটাস active ও মেয়াদ দিন। ক্লায়েন্ট রিনিউ পেমেন্ট করলে রেজিস্ট্রারের auto-renew চালু হবে, বাকি থাকলে মেয়াদের ৭ দিন আগে বন্ধ হবে।</p>
+                    <p class="text-sm mt-1"><span class="text-slate-500">রেজিস্ট্রার auto-renew:</span> {{ $domain->registrar_auto_renew === null ? '-' : ($domain->registrar_auto_renew ? 'চালু' : 'বন্ধ') }}</p>
+                @endunless
             @else
                 <p class="text-sm text-slate-500">রেজিস্ট্রার API কনফিগার করা নেই। ডোমেইন হাতে রেজিস্টার করে বাম পাশের ফর্মে তথ্য দিন।</p>
             @endif

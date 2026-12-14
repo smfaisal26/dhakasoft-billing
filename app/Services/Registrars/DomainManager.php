@@ -16,6 +16,7 @@ class DomainManager
     {
         $this->registrar ??= match (config('registrar.driver')) {
             'logicboxes' => filled(config('registrar.logicboxes.api_key')) ? new LogicBoxesRegistrar : null,
+            'sav' => filled(config('registrar.sav.api_key')) ? new SavRegistrar : null,
             default => null,
         };
     }
@@ -23,6 +24,16 @@ class DomainManager
     public function enabled(): bool
     {
         return $this->registrar !== null;
+    }
+
+    public function registrarName(): ?string
+    {
+        return $this->registrar?->name();
+    }
+
+    public function supportsRegistration(): bool
+    {
+        return (bool) $this->registrar?->supportsRegistration();
     }
 
     /**
@@ -60,6 +71,11 @@ class DomainManager
 
             return false;
         }
+        if (! $this->registrar->supportsRegistration()) {
+            $domain->log("register: buy it for {$years} year(s) at {$this->registrar->name()} by hand, then set it active in admin.", false);
+
+            return false;
+        }
         $ns = $domain->nameservers ?: $this->defaultNameservers();
 
         return $this->attempt($domain, 'register', function () use ($domain, $years, $ns): string {
@@ -86,6 +102,13 @@ class DomainManager
                 'expiry_date' => ($domain->expiry_date ?? now())->copy()->addYears($years)->toDateString(),
             ])->save();
         };
+        if ($this->registrar && ! $this->registrar->supportsRegistration() && $domain->registrar === $this->registrar->name()) {
+            $extend();
+            $domain->log("renew: paid for {$years} year(s); the registrar's auto-renewal will renew it.");
+            $this->applyAutoRenew($domain);
+
+            return true;
+        }
         if (! $this->registrar || ! $domain->auto_register || ! $domain->registrar) {
             $extend();
             $domain->log("renew: paid for {$years} year(s); renew it at the registrar by hand.", false);
@@ -133,6 +156,44 @@ class DomainManager
 
             return 'Nameservers set to '.implode(', ', $nameservers).'.';
         });
+    }
+
+    /**
+     * Keep the registrar's auto-renewal on only while the client has paid past the next renewal,
+     * so the registrar never renews (and charges) for an unpaid domain. Used for registrars
+     * that cannot renew through the API.
+     */
+    public function applyAutoRenew(Domain $domain): void
+    {
+        if (! $this->registrar || $this->registrar->supportsRegistration() || $domain->registrar !== $this->registrar->name()) {
+            return;
+        }
+        $wanted = $domain->status === 'active' && $domain->expiry_date !== null && $domain->expiry_date->gt(now()->addDays(7));
+        if ($domain->registrar_auto_renew === $wanted) {
+            return;
+        }
+        $this->attempt($domain, 'auto-renew', function () use ($domain, $wanted): string {
+            $this->registrar->setAutoRenew($domain, $wanted);
+            $domain->forceFill(['registrar_auto_renew' => $wanted])->save();
+
+            return 'Registrar auto-renewal turned '.($wanted ? 'on' : 'off').'.';
+        });
+    }
+
+    /**
+     * @return int number of domains checked
+     */
+    public function applyAutoRenewAll(): int
+    {
+        if (! $this->registrar || $this->registrar->supportsRegistration()) {
+            return 0;
+        }
+        $domains = Domain::where('registrar', $this->registrar->name())->get();
+        foreach ($domains as $domain) {
+            $this->applyAutoRenew($domain);
+        }
+
+        return $domains->count();
     }
 
     public function eppCode(Domain $domain): ?string

@@ -28,10 +28,15 @@ class DomainController extends Controller
 
     public function show(Domain $domain, DomainManager $manager): View
     {
-        return view('admin.domain', ['domain' => $domain->load('user', 'invoiceItems.invoice'), 'registrarEnabled' => $manager->enabled()]);
+        return view('admin.domain', [
+            'domain' => $domain->load('user', 'invoiceItems.invoice'),
+            'registrarEnabled' => $manager->enabled(),
+            'registrarName' => $manager->registrarName(),
+            'canRegister' => $manager->supportsRegistration(),
+        ]);
     }
 
-    public function update(Request $request, Domain $domain): RedirectResponse
+    public function update(Request $request, Domain $domain, DomainManager $manager): RedirectResponse
     {
         $data = $request->validate([
             'status' => 'required|in:pending,active,expired,cancelled,failed',
@@ -43,8 +48,12 @@ class DomainController extends Controller
         ]);
         $data['auto_renew'] = $request->boolean('auto_renew');
         $data['auto_register'] = $request->boolean('auto_register');
+        if ($data['status'] === 'active' && blank($data['registrar'] ?? $domain->registrar) && $manager->enabled()) {
+            $data['registrar'] = $manager->registrarName();
+        }
         $domain->update($data);
         $domain->log('admin: details edited by '.$request->user()->name.'.');
+        $manager->applyAutoRenew($domain);
 
         return back()->with('ok', 'ডোমেইন আপডেট হয়েছে।');
     }

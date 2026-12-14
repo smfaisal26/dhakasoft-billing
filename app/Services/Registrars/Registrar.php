@@ -10,6 +10,11 @@ interface Registrar
     public function name(): string;
 
     /**
+     * Whether register() and renew() work through the API; when false they stay manual.
+     */
+    public function supportsRegistration(): bool;
+
+    /**
      * @param  list<string>  $domains
      * @return array<string, bool|null> domain => available (null when unknown)
      */
@@ -35,4 +40,9 @@ interface Registrar
     public function setNameservers(Domain $domain, array $nameservers): void;
 
     public function eppCode(Domain $domain): string;
+
+    /**
+     * Turn the registrar's own auto-renewal on or off.
+     */
+    public function setAutoRenew(Domain $domain, bool $enabled): void;
 }

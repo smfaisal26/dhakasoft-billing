@@ -19,6 +19,7 @@ class Domain extends Model
             'expiry_date' => 'date',
             'auto_renew' => 'boolean',
             'auto_register' => 'boolean',
+            'registrar_auto_renew' => 'boolean',
             'nameservers' => 'array',
         ];
     }
