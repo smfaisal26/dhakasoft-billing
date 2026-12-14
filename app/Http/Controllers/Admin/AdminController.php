@@ -269,6 +269,16 @@ class AdminController extends Controller
     {
         abort_unless($invoice->status === 'unpaid', 422);
         $invoice->update(['status' => 'cancelled']);
+        // An order that is never paid should not keep the domain or service waiting forever.
+        $invoice->load('items.domain', 'items.service');
+        foreach ($invoice->items as $item) {
+            if ($item->domain_action === 'register' && $item->domain?->status === 'pending') {
+                $item->domain->update(['status' => 'cancelled']);
+            }
+            if ($item->service?->status === 'pending') {
+                $item->service->update(['status' => 'cancelled']);
+            }
+        }
 
         return back()->with('ok', 'ইনভয়েস বাতিল হয়েছে।');
     }

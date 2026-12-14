@@ -24,6 +24,7 @@ class DomainTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Http::preventStrayRequests();
         $this->seed();
         $this->client = User::create(['name' => 'Rahim', 'email' => 'rahim@test.com', 'phone' => '01711111111', 'password' => 'password123']);
     }
@@ -241,5 +242,40 @@ class DomainTest extends TestCase
         $result = (new NameSiloRegistrar)->check(['free-one.com', 'google.com', 'other.net']);
 
         $this->assertSame(['free-one.com' => true, 'google.com' => false, 'other.net' => null], $result);
+    }
+
+    public function test_paying_twice_renews_only_once(): void
+    {
+        Carbon::setTestNow('2026-12-15');
+        $domain = Domain::create(['user_id' => $this->client->id, 'domain' => 'old.com', 'status' => 'active', 'recurring_amount' => 1650, 'expiry_date' => '2027-01-10']);
+        app(Billing::class)->runDaily(Carbon::parse('2026-12-15'));
+        $invoice = Invoice::latest('id')->first();
+
+        app(Billing::class)->markInvoicePaid($invoice);
+        app(Billing::class)->markInvoicePaid($invoice->fresh());
+
+        $this->assertSame('2028-01-10', $domain->fresh()->expiry_date->toDateString());
+    }
+
+    public function test_taken_domain_cannot_be_ordered(): void
+    {
+        config(['registrar.driver' => 'namesilo', 'registrar.namesilo.api_key' => 'NSKEY']);
+        Http::fake(['www.namesilo.com/api/*' => Http::response(['reply' => ['code' => 300, 'unavailable' => ['domain' => 'google.com']]])]);
+
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'google.com', 'years' => 1])->assertSessionHas('err');
+
+        $this->assertSame(0, Domain::count());
+        $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_cancelling_unpaid_order_frees_the_domain(): void
+    {
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'rahimshop.com.bd', 'years' => 1]);
+        $admin = User::where('role', 'admin')->first();
+        $this->actingAs($admin)->post(route('admin.invoices.cancel', Invoice::first()))->assertRedirect();
+
+        $this->assertSame('cancelled', Domain::first()->status);
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'rahimshop.com.bd', 'years' => 1])->assertSessionMissing('err');
+        $this->assertSame(2, Domain::count());
     }
 }

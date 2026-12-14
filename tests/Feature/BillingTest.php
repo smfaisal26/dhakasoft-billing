@@ -200,4 +200,15 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.products.store'), ['name' => 'VPS', 'type' => 'service', 'price_monthly' => 1500, 'active' => 1])->assertRedirect(route('admin.products'));
         $this->actingAs($this->admin)->post(route('admin.clients.store'), ['name' => 'New', 'email' => 'n@test.com', 'status' => 'active', 'password' => 'password123'])->assertRedirect();
     }
+
+    public function test_client_ticket_emails_admin(): void
+    {
+        $this->actingAs($this->client)->post(route('client.tickets.store'), [
+            'subject' => 'Site down', 'department' => 'support', 'priority' => 'high', 'message' => 'Help please',
+        ])->assertRedirect();
+
+        $recipients = app('mailer')->getSymfonyTransport()->messages()
+            ->flatMap(fn ($sent) => array_map(fn ($address) => $address->getAddress(), $sent->getOriginalMessage()->getTo()));
+        $this->assertContains('owner@test.com', $recipients->all());
+    }
 }

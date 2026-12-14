@@ -123,13 +123,19 @@ class Billing
         });
     }
 
-    /** Record a completed payment and apply it to the invoice (idempotent). */
+    /**
+     * Record a completed payment and apply it to the invoice (idempotent). Marking the invoice
+     * paid runs after the payment is committed, so registrar and server calls never happen
+     * inside a database transaction.
+     *
+     * @param  array<string, mixed>  $meta
+     */
     public function completePayment(Payment $payment, ?string $trxId = null, array $meta = []): void
     {
-        DB::transaction(function () use ($payment, $trxId, $meta) {
+        $invoice = DB::transaction(function () use ($payment, $trxId, $meta): ?Invoice {
             $payment = Payment::lockForUpdate()->find($payment->id);
             if ($payment->status === 'completed') {
-                return;
+                return null;
             }
             $payment->update([
                 'status' => 'completed',
@@ -138,18 +144,26 @@ class Billing
             ]);
             $invoice = $payment->invoice;
             $paid = $invoice->payments()->where('status', 'completed')->sum('amount');
-            if ($invoice->status === 'unpaid' && $paid + 0.001 >= (float) $invoice->total) {
-                $this->markInvoicePaid($invoice);
-            }
+
+            return $invoice->status === 'unpaid' && $paid + 0.001 >= (float) $invoice->total ? $invoice : null;
         });
+
+        if ($invoice) {
+            $this->markInvoicePaid($invoice);
+        }
     }
 
     public function markInvoicePaid(Invoice $invoice): void
     {
         /** @var array<int, array{0: Service, 1: string}> $changed */
         $changed = [];
-        DB::transaction(function () use ($invoice, &$changed) {
-            $invoice->update(['status' => 'paid', 'paid_at' => now()]);
+        $claimed = DB::transaction(function () use ($invoice, &$changed): bool {
+            // Only one caller may move the invoice to paid, so a double click or a repeated
+            // gateway callback never registers, renews or provisions twice.
+            if (Invoice::whereKey($invoice->id)->where('status', '!=', 'paid')->update(['status' => 'paid', 'paid_at' => now()]) === 0) {
+                return false;
+            }
+            $invoice->refresh();
             foreach ($invoice->items()->whereNotNull('service_id')->with('service')->get() as $item) {
                 $service = $item->service;
                 if (! $service || $service->status === 'cancelled') {
@@ -165,7 +179,12 @@ class Billing
                 }
                 $service->update($updates);
             }
+
+            return true;
         });
+        if (! $claimed) {
+            return;
+        }
 
         foreach ($invoice->items()->whereNotNull('domain_id')->with('domain.user')->get() as $item) {
             $domain = $item->domain;

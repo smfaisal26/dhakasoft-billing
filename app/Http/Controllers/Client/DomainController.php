@@ -42,7 +42,7 @@ class DomainController extends Controller
         return view('domains.search', ['query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled()]);
     }
 
-    public function order(Request $request, Billing $billing): RedirectResponse
+    public function order(Request $request, Billing $billing, DomainManager $manager): RedirectResponse
     {
         $data = $request->validate([
             'domain' => ['required', 'string', 'max:190', 'regex:/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i'],
@@ -53,6 +53,9 @@ class DomainController extends Controller
         $active = Domain::where('domain', $name)->whereIn('status', ['pending', 'active'])->exists();
         if ($active) {
             return back()->with('err', 'এই ডোমেইনটা আগেই অর্ডার করা হয়েছে।');
+        }
+        if (($manager->check([$name])[$name] ?? null) === false) {
+            return back()->with('err', "{$name} ডোমেইনটা খালি নেই। অন্য নাম খুঁজুন।");
         }
         $invoice = $billing->orderDomain($request->user(), $name, (int) $data['years']);
 

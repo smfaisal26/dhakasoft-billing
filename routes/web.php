@@ -32,7 +32,7 @@ Route::middleware('auth')->prefix('client')->name('client.')->group(function () 
     Route::get('/', [C::class, 'dashboard'])->name('dashboard');
     Route::get('/order/{product}', [C::class, 'orderForm'])->name('order');
     Route::post('/order/{product}', [C::class, 'placeOrder']);
-    Route::post('/domains/order', [D::class, 'order'])->name('domains.order');
+    Route::post('/domains/order', [D::class, 'order'])->name('domains.order')->middleware('throttle:10,1');
     Route::get('/domains', [D::class, 'index'])->name('domains');
     Route::get('/domains/{domain}', [D::class, 'show'])->name('domains.show');
     Route::post('/domains/{domain}/nameservers', [D::class, 'nameservers'])->name('domains.nameservers');

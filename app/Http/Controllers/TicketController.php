@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Services\Billing;
 use Illuminate\Http\Request;
@@ -32,7 +33,16 @@ class TicketController extends Controller
         return view('tickets.create', ['services' => $request->user()->services()->with('product')->get()]);
     }
 
-    public function store(Request $request)
+    private function notifyAdmin(Billing $billing, Ticket $ticket, string $message, string $what): void
+    {
+        $adminEmail = Setting::get('company_email');
+        if (filled($adminEmail)) {
+            $billing->notifyAddress($adminEmail, "Ticket #{$ticket->id} {$what}: {$ticket->subject}",
+                "{$ticket->user->name}:\n\n{$message}\n\nView: ".route('admin.tickets.show', $ticket));
+        }
+    }
+
+    public function store(Request $request, Billing $billing)
     {
         $data = $request->validate([
             'subject' => 'required|string|max:190',
@@ -47,6 +57,7 @@ class TicketController extends Controller
             'service_id' => $serviceId, 'status' => 'open', 'last_reply_at' => now(),
         ]);
         $ticket->replies()->create(['user_id' => $request->user()->id, 'message' => $data['message']]);
+        $this->notifyAdmin($billing, $ticket, $data['message'], 'opened');
 
         return redirect()->route('client.tickets.show', $ticket)->with('ok', 'টিকেট খোলা হয়েছে।');
     }
@@ -71,6 +82,8 @@ class TicketController extends Controller
         if ($isAdmin) {
             $billing->notify($ticket->user, "Ticket #{$ticket->id} reply: {$ticket->subject}",
                 $data['message']."\n\nView: ".route('client.tickets.show', $ticket));
+        } else {
+            $this->notifyAdmin($billing, $ticket, $data['message'], 'reply');
         }
 
         return back()->with('ok', 'রিপ্লাই পাঠানো হয়েছে।');
