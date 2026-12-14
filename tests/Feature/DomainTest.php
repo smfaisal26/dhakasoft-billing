@@ -149,7 +149,7 @@ class DomainTest extends TestCase
             'rdap.org/*' => Http::response([], 404),
             'api.sav.com/*' => Http::response(['status' => 'success']),
         ]);
-        $this->get(route('domains.search', ['domain' => 'rahimshop']))->assertOk();
+        $this->get(route('domains.search', ['q' => 'rahimshop']))->assertOk();
         $domain = $this->orderAndPay('rahimshop.com');
 
         $this->assertSame('pending', $domain->status);
@@ -196,5 +196,35 @@ class DomainTest extends TestCase
 
         $this->assertNull($domain->fresh()->registrar_auto_renew);
         $this->assertStringContainsString('whitelisted', $domain->fresh()->registrar_log);
+    }
+
+    public function test_namesilo_checks_registers_and_renews(): void
+    {
+        config(['registrar.driver' => 'namesilo', 'registrar.namesilo.api_key' => 'NSKEY']);
+        Http::fake([
+            'www.namesilo.com/api/checkRegisterAvailability*' => Http::response(['reply' => ['code' => 300, 'detail' => 'success', 'available' => [['domain' => 'rahimshop.com', 'price' => 13.95]], 'unavailable' => ['rahimshop.net']]]),
+            'www.namesilo.com/api/getDomainInfo*' => Http::response(['reply' => ['code' => 300, 'expires' => now()->addYear()->toDateString(), 'status' => 'Active', 'nameservers' => [['position' => 1, 'nameserver' => 'ns1.dhakasoftbd.com']]]]),
+            'www.namesilo.com/api/*' => Http::response(['reply' => ['code' => 300, 'detail' => 'success']]),
+        ]);
+        $this->get(route('domains.search', ['q' => 'rahimshop']))->assertOk();
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'checkRegisterAvailability') && str_contains($r->url(), 'key=NSKEY'));
+
+        $domain = $this->orderAndPay('rahimshop.com');
+        $this->assertSame('active', $domain->status);
+        $this->assertSame('namesilo', $domain->registrar);
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'registerDomain') && str_contains($r->url(), 'domain=rahimshop.com') && str_contains($r->url(), 'private=1'));
+
+        $this->assertTrue(app(DomainManager::class)->renew($domain->fresh(), 1));
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'renewDomain') && str_contains($r->url(), 'years=1'));
+    }
+
+    public function test_namesilo_error_code_marks_registration_failed(): void
+    {
+        config(['registrar.driver' => 'namesilo', 'registrar.namesilo.api_key' => 'NSKEY']);
+        Http::fake(['www.namesilo.com/api/*' => Http::response(['reply' => ['code' => 261, 'detail' => 'Domain unavailable for registration.']])]);
+        $domain = $this->orderAndPay('rahimshop.com');
+
+        $this->assertSame('failed', $domain->status);
+        $this->assertStringContainsString('NameSilo 261', $domain->registrar_log);
     }
 }

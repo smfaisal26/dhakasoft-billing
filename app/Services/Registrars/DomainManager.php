@@ -16,6 +16,7 @@ class DomainManager
     {
         $this->registrar ??= match (config('registrar.driver')) {
             'logicboxes' => filled(config('registrar.logicboxes.api_key')) ? new LogicBoxesRegistrar : null,
+            'namesilo' => filled(config('registrar.namesilo.api_key')) ? new NameSiloRegistrar : null,
             'sav' => filled(config('registrar.sav.api_key')) ? new SavRegistrar : null,
             default => null,
         };
