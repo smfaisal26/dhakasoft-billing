@@ -1,0 +1,179 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Service;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Billing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class BillingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private User $client;
+
+    private Product $product;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        $this->admin = User::where('role', 'admin')->first();
+        $this->client = User::create(['name' => 'Rahim', 'email' => 'rahim@test.com', 'phone' => '01711111111', 'password' => 'password123']);
+        $this->product = Product::where('name', 'Business Hosting')->first();
+    }
+
+    private function order(string $cycle = 'monthly'): Invoice
+    {
+        $this->actingAs($this->client)->post(route('client.order', $this->product), ['billing_cycle' => $cycle, 'domain' => 'rahim.com'])
+            ->assertRedirect();
+
+        return Invoice::latest('id')->first();
+    }
+
+    public function test_register_and_order_creates_pending_service_and_invoice(): void
+    {
+        $this->post('/register', ['name' => 'Karim', 'email' => 'k@test.com', 'phone' => '01800000000', 'password' => 'secret123', 'password_confirmation' => 'secret123'])
+            ->assertRedirect(route('client.dashboard'));
+        $invoice = $this->order('yearly');
+        $this->assertEquals(2999, (float) $invoice->total);
+        $this->assertSame('unpaid', $invoice->status);
+        $this->assertSame('pending', Service::first()->status);
+    }
+
+    public function test_manual_payment_approval_activates_service_and_moves_due_date(): void
+    {
+        Carbon::setTestNow('2026-01-10');
+        $invoice = $this->order();
+        $this->actingAs($this->client)->post(route('client.pay.manual', $invoice), ['method' => 'bKash', 'trx_id' => 'ABC123', 'amount' => 299])->assertRedirect();
+        $payment = Payment::first();
+        $this->actingAs($this->admin)->post(route('admin.payments.approve', $payment))->assertRedirect();
+
+        $this->assertSame('paid', $invoice->fresh()->status);
+        $service = Service::first();
+        $this->assertSame('active', $service->status);
+        $this->assertSame('2026-02-10', $service->next_due_date->toDateString());
+    }
+
+    public function test_daily_run_creates_renewal_invoice_once_and_suspends_overdue(): void
+    {
+        Carbon::setTestNow('2026-01-10');
+        $invoice = $this->order();
+        app(Billing::class)->markInvoicePaid($invoice);
+
+        // 7 days before due (2026-02-10) a renewal invoice appears, only once
+        $s = app(Billing::class)->runDaily(Carbon::parse('2026-02-03'));
+        $this->assertSame(1, $s['invoices']);
+        $s = app(Billing::class)->runDaily(Carbon::parse('2026-02-04'));
+        $this->assertSame(0, $s['invoices']);
+        $renewal = Invoice::latest('id')->first();
+        $this->assertSame('2026-02-10', $renewal->due_date->toDateString());
+
+        // 5+ days overdue -> suspended
+        $s = app(Billing::class)->runDaily(Carbon::parse('2026-02-16'));
+        $this->assertSame(1, $s['suspended']);
+        $this->assertSame('suspended', Service::first()->status);
+
+        // paying reactivates and extends to next period
+        app(Billing::class)->markInvoicePaid($renewal);
+        $this->assertSame('active', Service::first()->status);
+        $this->assertSame('2026-03-10', Service::first()->next_due_date->toDateString());
+    }
+
+    public function test_bkash_flow(): void
+    {
+        config(['payments.bkash' => ['sandbox' => true, 'app_key' => 'k', 'app_secret' => 's', 'username' => 'u', 'password' => 'p']]);
+        Http::fake([
+            '*/token/grant' => Http::response(['id_token' => 'tok']),
+            '*/create' => Http::response(['paymentID' => 'PAY1', 'bkashURL' => 'https://bkash.test/pay']),
+            '*/execute' => Http::response(['transactionStatus' => 'Completed', 'trxID' => 'TRX9', 'amount' => '299.00']),
+        ]);
+        $invoice = $this->order();
+        $this->actingAs($this->client)->post(route('client.pay.bkash', $invoice))->assertRedirect('https://bkash.test/pay');
+        $this->get(route('pay.bkash.callback', ['paymentID' => 'PAY1', 'status' => 'success']))->assertRedirect(route('client.invoices.show', $invoice));
+        $this->assertSame('paid', $invoice->fresh()->status);
+        $this->assertSame('TRX9', Payment::first()->trx_id);
+    }
+
+    public function test_sslcommerz_ipn_validates_with_gateway(): void
+    {
+        config(['payments.sslcommerz' => ['sandbox' => true, 'store_id' => 'st', 'store_password' => 'pw']]);
+        $invoice = $this->order();
+        Http::fake(['*/gwprocess/v4/api.php' => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://ssl.test/gw'])]);
+        $this->actingAs($this->client)->post(route('client.pay.ssl', $invoice))->assertRedirect('https://ssl.test/gw');
+        $tran = Payment::first()->reference;
+
+        // forged IPN with a val_id the gateway says is invalid -> not paid
+        Http::fake(['*/validator/*' => Http::response(['status' => 'INVALID_TRANSACTION'])]);
+        $this->post(route('pay.ssl.ipn'), ['tran_id' => $tran, 'val_id' => 'fake'])->assertOk();
+        $this->assertSame('unpaid', $invoice->fresh()->status);
+    }
+
+    public function test_sslcommerz_valid_payment_marks_paid(): void
+    {
+        config(['payments.sslcommerz' => ['sandbox' => true, 'store_id' => 'st', 'store_password' => 'pw']]);
+        $invoice = $this->order();
+        $p = Payment::create(['invoice_id' => $invoice->id, 'user_id' => $this->client->id, 'gateway' => 'sslcommerz', 'reference' => 'T1', 'amount' => 299]);
+        Http::fake(['*/validator/*' => Http::response(['status' => 'VALID', 'tran_id' => 'T1', 'amount' => '299.00', 'bank_tran_id' => 'B1'])]);
+        $this->post(route('pay.ssl.return'), ['tran_id' => 'T1', 'val_id' => 'v1'])->assertRedirect(route('client.invoices.show', $invoice));
+        $this->assertSame('paid', $invoice->fresh()->status);
+    }
+
+    public function test_clients_cannot_see_others_data_or_admin(): void
+    {
+        $invoice = $this->order();
+        $other = User::create(['name' => 'X', 'email' => 'x@test.com', 'password' => 'password123']);
+        $this->actingAs($other)->get(route('client.invoices.show', $invoice))->assertNotFound();
+        $this->actingAs($other)->post(route('client.pay.manual', $invoice), ['method' => 'bKash', 'trx_id' => 'X', 'amount' => 1])->assertNotFound();
+        $this->actingAs($this->client)->get(route('admin.dashboard'))->assertForbidden();
+    }
+
+    public function test_ticket_flow(): void
+    {
+        $this->actingAs($this->client)->post(route('client.tickets.store'), ['subject' => 'Site down', 'department' => 'support', 'priority' => 'high', 'message' => 'Help'])->assertRedirect();
+        $ticket = Ticket::first();
+        $this->actingAs($this->admin)->post(route('admin.tickets.reply', $ticket), ['message' => 'Fixed'])->assertRedirect();
+        $this->assertSame('answered', $ticket->fresh()->status);
+        $this->assertCount(2, $ticket->replies);
+    }
+
+    public function test_all_pages_render(): void
+    {
+        $invoice = $this->order();
+        $service = Service::first();
+        $this->actingAs($this->client)->post(route('client.tickets.store'), ['subject' => 'Hi', 'department' => 'billing', 'priority' => 'low', 'message' => 'Q']);
+        $ticket = Ticket::first();
+        $this->get('/')->assertOk()->assertSee('Business Hosting');
+        foreach (['client.dashboard', 'client.services', 'client.invoices', 'client.tickets', 'client.tickets.create', 'client.profile'] as $r) {
+            $this->actingAs($this->client)->get(route($r))->assertOk();
+        }
+        $this->actingAs($this->client)->get(route('client.invoices.show', $invoice))->assertOk()->assertSee($invoice->number);
+        $this->actingAs($this->client)->get(route('client.services.show', $service))->assertOk();
+        $this->actingAs($this->client)->get(route('client.order', $this->product))->assertOk();
+        foreach (['admin.dashboard', 'admin.clients', 'admin.clients.create', 'admin.products', 'admin.products.create', 'admin.services', 'admin.invoices', 'admin.invoices.create', 'admin.payments', 'admin.tickets', 'admin.settings'] as $r) {
+            $this->actingAs($this->admin)->get(route($r))->assertOk();
+        }
+        $this->actingAs($this->admin)->get(route('admin.clients.show', $this->client))->assertOk();
+        $this->actingAs($this->admin)->get(route('admin.clients.edit', $this->client))->assertOk();
+        $this->actingAs($this->admin)->get(route('admin.products.edit', $this->product))->assertOk();
+        $this->actingAs($this->admin)->get(route('admin.services.show', $service))->assertOk();
+        $this->actingAs($this->admin)->get(route('admin.invoices.show', $invoice))->assertOk();
+        $this->actingAs($this->admin)->get(route('admin.tickets.show', $ticket))->assertOk();
+        $this->actingAs($this->admin)->post(route('admin.cron.run'))->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.settings'), array_merge(\App\Models\Setting::DEFAULTS, ['company_name' => 'Test Co']))->assertRedirect();
+        $this->assertSame('Test Co', \App\Models\Setting::get('company_name'));
+        $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Custom work', 'amount' => 500]]])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.products.store'), ['name' => 'VPS', 'type' => 'service', 'price_monthly' => 1500, 'active' => 1])->assertRedirect(route('admin.products'));
+        $this->actingAs($this->admin)->post(route('admin.clients.store'), ['name' => 'New', 'email' => 'n@test.com', 'status' => 'active', 'password' => 'password123'])->assertRedirect();
+    }
+}

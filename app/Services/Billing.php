@@ -1,0 +1,201 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Service;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+
+class Billing
+{
+    public static function money(float|string|null $amount): string
+    {
+        return Setting::get('currency_symbol').number_format((float) $amount, 2);
+    }
+
+    public function nextInvoiceNumber(): string
+    {
+        $prefix = Setting::get('invoice_prefix');
+        $last = Invoice::query()->max('id') ?? 0;
+
+        return $prefix.now()->format('Y').'-'.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT);
+    }
+
+    /** Create a pending service plus its first invoice. */
+    public function placeOrder(User $user, Product $product, string $cycle, ?string $domain): Invoice
+    {
+        $cycles = $product->cycles();
+        abort_unless(isset($cycles[$cycle]), 422, 'Invalid billing cycle');
+
+        return DB::transaction(function () use ($user, $product, $cycle, $domain, $cycles) {
+            $today = Carbon::today();
+            $service = Service::create([
+                'user_id' => $user->id,
+                'product_id' => $product->id,
+                'domain' => $domain,
+                'billing_cycle' => $cycle,
+                'price' => $cycles[$cycle],
+                'status' => 'pending',
+                'next_due_date' => $today,
+            ]);
+
+            $items = [[
+                'service_id' => $service->id,
+                'description' => $service->label().' - '.ucfirst($cycle).' ('.$today->format('d/m/Y').' - '.$service->addCycle($today)->format('d/m/Y').')',
+                'amount' => $cycles[$cycle],
+                'period_start' => $today,
+                'period_end' => $service->addCycle($today),
+            ]];
+            if ((float) $product->setup_fee > 0) {
+                $items[] = ['service_id' => null, 'description' => $product->name.' - Setup Fee', 'amount' => $product->setup_fee];
+            }
+
+            return $this->createInvoice($user, $items, $today);
+        });
+    }
+
+    /** @param array<int, array<string, mixed>> $items */
+    public function createInvoice(User $user, array $items, Carbon $dueDate, ?string $notes = null): Invoice
+    {
+        return DB::transaction(function () use ($user, $items, $dueDate, $notes) {
+            $total = array_sum(array_map(fn ($i) => (float) $i['amount'], $items));
+            $invoice = Invoice::create([
+                'user_id' => $user->id,
+                'number' => 'TMP-'.uniqid(),
+                'status' => 'unpaid',
+                'issue_date' => Carbon::today(),
+                'due_date' => $dueDate,
+                'subtotal' => $total,
+                'total' => $total,
+                'notes' => $notes,
+            ]);
+            $invoice->update(['number' => Setting::get('invoice_prefix').now()->format('Y').'-'.str_pad((string) $invoice->id, 5, '0', STR_PAD_LEFT)]);
+            $invoice->items()->createMany($items);
+            $this->notify($user, 'New invoice '.$invoice->number,
+                "Dear {$user->name},\n\nA new invoice {$invoice->number} for ".self::money($total)." has been generated. Due date: {$dueDate->format('d M Y')}.\n\nPay online: ".route('client.invoices.show', $invoice));
+
+            return $invoice;
+        });
+    }
+
+    /** Record a completed payment and apply it to the invoice (idempotent). */
+    public function completePayment(Payment $payment, ?string $trxId = null, array $meta = []): void
+    {
+        DB::transaction(function () use ($payment, $trxId, $meta) {
+            $payment = Payment::lockForUpdate()->find($payment->id);
+            if ($payment->status === 'completed') {
+                return;
+            }
+            $payment->update([
+                'status' => 'completed',
+                'trx_id' => $trxId ?? $payment->trx_id,
+                'meta' => array_merge($payment->meta ?? [], $meta),
+            ]);
+            $invoice = $payment->invoice;
+            $paid = $invoice->payments()->where('status', 'completed')->sum('amount');
+            if ($invoice->status === 'unpaid' && $paid + 0.001 >= (float) $invoice->total) {
+                $this->markInvoicePaid($invoice);
+            }
+        });
+    }
+
+    public function markInvoicePaid(Invoice $invoice): void
+    {
+        DB::transaction(function () use ($invoice) {
+            $invoice->update(['status' => 'paid', 'paid_at' => now()]);
+            foreach ($invoice->items()->whereNotNull('service_id')->with('service')->get() as $item) {
+                $service = $item->service;
+                if (! $service || $service->status === 'cancelled') {
+                    continue;
+                }
+                $updates = [];
+                if ($item->period_end && (! $service->next_due_date || $item->period_end->gt($service->next_due_date))) {
+                    $updates['next_due_date'] = $item->period_end;
+                }
+                if (in_array($service->status, ['pending', 'suspended'], true)) {
+                    $updates['status'] = 'active';
+                }
+                $service->update($updates);
+            }
+        });
+        $this->notify($invoice->user, 'Payment received - '.$invoice->number,
+            "Dear {$invoice->user->name},\n\nThank you! We received payment for invoice {$invoice->number} (".self::money($invoice->total).').');
+    }
+
+    /** Daily cron: renewal invoices, reminders, suspensions. Returns counts. */
+    public function runDaily(?Carbon $today = null): array
+    {
+        $today ??= Carbon::today();
+        $stats = ['invoices' => 0, 'reminders' => 0, 'suspended' => 0];
+
+        // 1. Renewal invoices
+        $horizon = $today->copy()->addDays((int) Setting::get('invoice_days_before_due'));
+        $services = Service::with(['product', 'user'])
+            ->whereIn('status', ['active', 'suspended'])
+            ->whereDate('next_due_date', '<=', $horizon)
+            ->get();
+        foreach ($services as $service) {
+            $start = $service->next_due_date;
+            $exists = $service->invoiceItems()->whereDate('period_start', $start)
+                ->whereHas('invoice', fn ($q) => $q->where('status', '!=', 'cancelled'))->exists();
+            if ($exists) {
+                continue;
+            }
+            $end = $service->addCycle($start);
+            $this->createInvoice($service->user, [[
+                'service_id' => $service->id,
+                'description' => $service->label().' - Renewal ('.$start->format('d/m/Y').' - '.$end->format('d/m/Y').')',
+                'amount' => $service->price,
+                'period_start' => $start,
+                'period_end' => $end,
+            ]], $start->copy());
+            $stats['invoices']++;
+        }
+
+        // 2. Reminders (due soon or overdue, at most once every 3 days)
+        $remindHorizon = $today->copy()->addDays((int) Setting::get('reminder_days_before_due'));
+        $invoices = Invoice::with('user')->where('status', 'unpaid')
+            ->whereDate('due_date', '<=', $remindHorizon)
+            ->where(fn ($q) => $q->whereNull('reminded_at')->orWhere('reminded_at', '<=', now()->subDays(3)))
+            ->get();
+        foreach ($invoices as $invoice) {
+            $state = $invoice->due_date->lt($today) ? 'is OVERDUE' : 'is due on '.$invoice->due_date->format('d M Y');
+            $this->notify($invoice->user, 'Payment reminder - '.$invoice->number,
+                "Dear {$invoice->user->name},\n\nInvoice {$invoice->number} (".self::money($invoice->total).") {$state}.\n\nPay now: ".route('client.invoices.show', $invoice));
+            $invoice->update(['reminded_at' => now()]);
+            $stats['reminders']++;
+        }
+
+        // 3. Suspend overdue services
+        $cutoff = $today->copy()->subDays((int) Setting::get('suspend_days_after_due'));
+        $overdue = Service::with('user')->where('status', 'active')
+            ->whereHas('invoiceItems.invoice', fn ($q) => $q->where('status', 'unpaid')->whereDate('due_date', '<', $cutoff))
+            ->get();
+        foreach ($overdue as $service) {
+            $service->update(['status' => 'suspended']);
+            $this->notify($service->user, 'Service suspended - '.$service->label(),
+                "Dear {$service->user->name},\n\nYour service {$service->label()} has been suspended due to an overdue invoice. Please pay to reactivate it.");
+            $stats['suspended']++;
+        }
+
+        return $stats;
+    }
+
+    public function notify(User $user, string $subject, string $body): void
+    {
+        try {
+            Mail::raw($body."\n\n-- \n".Setting::get('company_name'), function ($m) use ($user, $subject) {
+                $m->to($user->email, $user->name)->subject($subject);
+            });
+        } catch (\Throwable $e) {
+            Log::warning('Mail failed: '.$e->getMessage());
+        }
+    }
+}
