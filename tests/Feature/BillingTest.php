@@ -13,6 +13,7 @@ use App\Services\Billing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class BillingTest extends TestCase
@@ -32,6 +33,7 @@ class BillingTest extends TestCase
         $this->admin = User::where('role', 'admin')->first();
         $this->client = User::create(['name' => 'Rahim', 'email' => 'rahim@test.com', 'phone' => '01711111111', 'password' => 'password123']);
         $this->product = Product::where('name', 'Business Hosting')->first();
+        Setting::put(['bkash_manual_number' => '01711000000', 'nagad_manual_number' => '01811000000', 'company_email' => 'owner@test.com']);
     }
 
     private function order(string $cycle = 'monthly'): Invoice
@@ -56,7 +58,7 @@ class BillingTest extends TestCase
     {
         Carbon::setTestNow('2026-01-10');
         $invoice = $this->order();
-        $this->actingAs($this->client)->post(route('client.pay.manual', $invoice), ['method' => 'bKash', 'trx_id' => 'ABC123', 'amount' => 299])->assertRedirect();
+        $this->actingAs($this->client)->post(route('client.pay.manual', $invoice), ['method' => 'bkash', 'sender' => '01999999999', 'trx_id' => 'ABC123XY', 'amount' => 299])->assertRedirect();
         $payment = Payment::first();
         $this->actingAs($this->admin)->post(route('admin.payments.approve', $payment))->assertRedirect();
 
@@ -64,6 +66,27 @@ class BillingTest extends TestCase
         $service = Service::first();
         $this->assertSame('active', $service->status);
         $this->assertSame('2026-02-10', $service->next_due_date->toDateString());
+    }
+
+    public function test_manual_payment_validation_duplicates_and_notifications(): void
+    {
+        Mail::fake();
+        $invoice = $this->order();
+        $submit = fn (array $data) => $this->actingAs($this->client)->post(route('client.pay.manual', $invoice), $data + ['method' => 'nagad', 'sender' => '01999999999', 'amount' => 299]);
+
+        $submit(['trx_id' => 'NG12345678'])->assertSessionHasNoErrors();
+        $submit(['trx_id' => 'ng12345678'])->assertSessionHasErrors('trx_id');
+        $submit(['trx_id' => 'OK12345678', 'sender' => '12345'])->assertSessionHasErrors('sender');
+        $submit(['trx_id' => 'OK12345678', 'method' => 'rocket'])->assertSessionHasErrors('method');
+        $this->assertSame(1, Payment::count());
+        $this->assertSame('Nagad from 01999999999', Payment::first()->note);
+
+        $admin = User::where('role', 'admin')->first();
+        $this->actingAs($admin)->post(route('admin.payments.reject', Payment::first()))->assertRedirect();
+        $this->assertSame('rejected', Payment::first()->status);
+        $submit(['trx_id' => 'NG12345678'])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->client)->get(route('client.invoices.show', $invoice))->assertSee('01711000000')->assertSee('01811000000')->assertDontSee('Rocket');
     }
 
     public function test_daily_run_creates_renewal_invoice_once_and_suspends_overdue(): void
@@ -135,7 +158,7 @@ class BillingTest extends TestCase
         $invoice = $this->order();
         $other = User::create(['name' => 'X', 'email' => 'x@test.com', 'password' => 'password123']);
         $this->actingAs($other)->get(route('client.invoices.show', $invoice))->assertNotFound();
-        $this->actingAs($other)->post(route('client.pay.manual', $invoice), ['method' => 'bKash', 'trx_id' => 'X', 'amount' => 1])->assertNotFound();
+        $this->actingAs($other)->post(route('client.pay.manual', $invoice), ['method' => 'bkash', 'sender' => '01999999999', 'trx_id' => 'XXXXXXX', 'amount' => 1])->assertNotFound();
         $this->actingAs($this->client)->get(route('admin.dashboard'))->assertForbidden();
     }
 

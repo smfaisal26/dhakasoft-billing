@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Setting;
 use App\Services\Billing;
 use App\Services\Gateways\BkashGateway;
 use App\Services\Gateways\SslcommerzGateway;
+use App\Services\ManualPaymentMethods;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -150,21 +152,39 @@ class PaymentController extends Controller
     }
 
     // ---------- Manual ----------
-    public function manualSubmit(Request $request, Invoice $invoice)
+    public function manualSubmit(Request $request, Invoice $invoice, Billing $billing)
     {
         $this->ownedUnpaid($request, $invoice);
+        $methods = ManualPaymentMethods::available();
         $data = $request->validate([
-            'method' => 'required|string|max:50',
-            'trx_id' => 'required|string|max:100',
-            'amount' => 'required|numeric|min:1',
-            'note' => 'nullable|string|max:500',
+            'method' => ['required', 'in:'.implode(',', array_keys($methods))],
+            'sender' => ['required', 'string', 'max:100', $request->input('method') === 'bank' ? 'min:3' : 'regex:/^01[3-9]\\d{8,9}$/'],
+            'trx_id' => ['required', 'string', 'min:6', 'max:40', 'regex:/^[A-Za-z0-9\\-]+$/'],
+            'amount' => 'required|numeric|min:1|max:10000000',
+        ], [
+            'sender.regex' => 'সঠিক মোবাইল নম্বর দিন (যেমন 017XXXXXXXX)।',
+            'trx_id.regex' => 'Transaction ID-তে শুধু অক্ষর আর সংখ্যা থাকবে।',
         ]);
-        Payment::create([
+        $trxId = strtoupper($data['trx_id']);
+        $used = Payment::where('gateway', 'manual')->where('trx_id', $trxId)->whereIn('status', ['pending', 'completed'])->exists();
+        if ($used) {
+            return back()->withInput()->withErrors(['trx_id' => 'এই Transaction ID আগেই জমা দেওয়া হয়েছে।']);
+        }
+        $label = $methods[$data['method']]['label'];
+        $payment = Payment::create([
             'invoice_id' => $invoice->id, 'user_id' => $invoice->user_id, 'gateway' => 'manual',
-            'trx_id' => $data['trx_id'], 'amount' => $data['amount'], 'status' => 'pending',
-            'note' => $data['method'].(! empty($data['note']) ? ' - '.$data['note'] : ''),
+            'trx_id' => $trxId, 'amount' => $data['amount'], 'status' => 'pending',
+            'note' => $label.' from '.$data['sender'],
+            'meta' => ['method' => $data['method'], 'sender' => $data['sender']],
         ]);
 
-        return back()->with('ok', 'পেমেন্টের তথ্য জমা হয়েছে। অ্যাডমিন যাচাই করে কনফার্ম করবেন।');
+        $adminEmail = Setting::get('company_email');
+        if (filled($adminEmail)) {
+            $billing->notifyAddress($adminEmail, 'New manual payment to verify - '.$invoice->number,
+                "{$request->user()->name} submitted a {$label} payment.\n\nInvoice: {$invoice->number}\nAmount: ".Billing::money($payment->amount)
+                ."\nSender: {$data['sender']}\nTrxID: {$trxId}\n\nApprove or reject: ".route('admin.payments', ['status' => 'pending']));
+        }
+
+        return back()->with('ok', 'পেমেন্টের তথ্য জমা হয়েছে। যাচাই হলেই ইমেইলে জানানো হবে আর সার্ভিস চালু হবে।');
     }
 }

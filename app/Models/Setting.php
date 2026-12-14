@@ -28,7 +28,14 @@ class Setting extends Model
         'invoice_days_before_due' => '7',
         'reminder_days_before_due' => '3',
         'suspend_days_after_due' => '5',
-        'manual_payment_instructions' => "bKash Personal: 01XXXXXXXXX (Send Money)\nBank: Your Bank Ltd, A/C 0000000000",
+        'bkash_manual_number' => '',
+        'bkash_manual_type' => 'personal',
+        'nagad_manual_number' => '',
+        'nagad_manual_type' => 'personal',
+        'rocket_manual_number' => '',
+        'rocket_manual_type' => 'personal',
+        'bank_details' => '',
+        'manual_payment_instructions' => 'টাকা পাঠানোর পর Transaction ID আর যে নম্বর থেকে পাঠিয়েছেন সেটা নিচের ফর্মে দিন। যাচাই হলেই সার্ভিস চালু হবে।',
     ];
 
     public static function get(string $key, ?string $default = null): ?string

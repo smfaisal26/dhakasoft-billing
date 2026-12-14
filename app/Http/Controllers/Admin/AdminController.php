@@ -295,10 +295,13 @@ class AdminController extends Controller
         return back()->with('ok', 'পেমেন্ট অনুমোদিত হয়েছে।');
     }
 
-    public function paymentReject(Payment $payment)
+    public function paymentReject(Payment $payment, Billing $billing)
     {
         abort_unless($payment->status === 'pending', 422);
         $payment->update(['status' => 'rejected']);
+        $billing->notify($payment->user, 'Payment could not be verified - '.$payment->invoice->number,
+            "Dear {$payment->user->name},\n\nWe could not verify your payment (TrxID {$payment->trx_id}, ".Billing::money($payment->amount).") for invoice {$payment->invoice->number}.\n"
+            .'Please check the details and submit again, or open a support ticket: '.route('client.invoices.show', $payment->invoice));
 
         return back()->with('ok', 'পেমেন্ট বাতিল করা হয়েছে।');
     }
@@ -323,6 +326,13 @@ class AdminController extends Controller
             'reminder_days_before_due' => 'required|integer|min:0|max:60',
             'suspend_days_after_due' => 'required|integer|min:0|max:90',
             'manual_payment_instructions' => 'nullable|string|max:2000',
+            'bkash_manual_number' => ['nullable', 'regex:/^01[3-9]\d{8}$/'],
+            'nagad_manual_number' => ['nullable', 'regex:/^01[3-9]\d{8}$/'],
+            'rocket_manual_number' => ['nullable', 'regex:/^01[3-9]\d{8,9}$/'],
+            'bkash_manual_type' => 'required|in:personal,agent,merchant',
+            'nagad_manual_type' => 'required|in:personal,agent,merchant',
+            'rocket_manual_type' => 'required|in:personal,agent,merchant',
+            'bank_details' => 'nullable|string|max:1000',
         ]);
         Setting::put($data);
 

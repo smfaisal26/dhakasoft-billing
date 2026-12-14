@@ -221,9 +221,14 @@ class Billing
 
     public function notify(User $user, string $subject, string $body): void
     {
+        $this->notifyAddress($user->email, $subject, $body, $user->name);
+    }
+
+    public function notifyAddress(string $email, string $subject, string $body, ?string $name = null): void
+    {
         try {
-            Mail::raw($body."\n\n-- \n".Setting::get('company_name'), function ($m) use ($user, $subject) {
-                $m->to($user->email, $user->name)->subject($subject);
+            Mail::raw($body."\n\n-- \n".Setting::get('company_name'), function ($m) use ($email, $name, $subject) {
+                $m->to($email, $name)->subject($subject);
             });
         } catch (\Throwable $e) {
             Log::warning('Mail failed: '.$e->getMessage());

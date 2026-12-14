@@ -61,6 +61,7 @@
     @endif
     <a href="{{ route('admin.clients.show', $invoice->user) }}" class="block text-indigo-600 text-sm">&larr; ক্লায়েন্ট প্রোফাইল</a>
 @elseif($invoice->status === 'unpaid' && $balance > 0)
+    @if(app(\App\Services\Gateways\BkashGateway::class)->enabled() || app(\App\Services\Gateways\SslcommerzGateway::class)->enabled())
     <div class="bg-white rounded-xl shadow p-6">
         <h3 class="font-semibold mb-4">অনলাইনে পেমেন্ট করুন ({{ $m($balance) }})</h3>
         @if(app(\App\Services\Gateways\BkashGateway::class)->enabled())
@@ -70,17 +71,47 @@
             <form method="POST" action="{{ route('client.pay.ssl', $invoice) }}">@csrf<button class="w-full bg-sky-700 hover:bg-sky-800 text-white rounded-lg py-3 font-semibold">কার্ড / নগদ / রকেট (SSLCommerz)</button></form>
         @endif
     </div>
+    @endif
+    @php($manual = \App\Services\ManualPaymentMethods::available())
+    @php($pendingManual = $invoice->payments->where('gateway', 'manual')->where('status', 'pending'))
+    @if($pendingManual->isNotEmpty())
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm">⏳ আপনার {{ $pendingManual->count() }}টি পেমেন্ট যাচাই হচ্ছে। সাধারণত কয়েক ঘণ্টার মধ্যে কনফার্ম করা হয়।</div>
+    @endif
+    @if($manual)
     <div class="bg-white rounded-xl shadow p-6">
-        <h3 class="font-semibold mb-2">ম্যানুয়াল পেমেন্ট</h3>
-        <p class="text-sm text-slate-600 whitespace-pre-line mb-4">{{ \App\Models\Setting::get('manual_payment_instructions') }}</p>
+        <h3 class="font-semibold mb-3">bKash / নগদ দিয়ে পেমেন্ট</h3>
+        <div class="space-y-3 mb-4">
+            @foreach($manual as $m)
+                @if($m['key'] === 'bank')
+                    <div class="rounded-lg border p-3"><div class="font-semibold mb-1">ব্যাংক ট্রান্সফার</div><div class="text-sm whitespace-pre-line">{{ \App\Models\Setting::get('bank_details') }}</div></div>
+                @else
+                    <div class="rounded-lg border p-3 flex items-center gap-3">
+                        <span class="{{ $m['color'] }} text-white text-xs font-bold rounded px-2 py-1 w-16 text-center">{{ $m['label'] }}</span>
+                        <div class="flex-1">
+                            <div class="font-mono text-lg font-semibold">{{ $m['number'] }}</div>
+                            <div class="text-xs text-slate-500">{{ $m['type'] }} &middot; অ্যাপ থেকে <b>{{ $m['action'] }}</b> করুন</div>
+                        </div>
+                        <button type="button" onclick="navigator.clipboard.writeText('{{ $m['number'] }}'); this.textContent='কপি হয়েছে'" class="text-xs border rounded px-2 py-1">কপি</button>
+                    </div>
+                @endif
+            @endforeach
+        </div>
+        <ol class="text-sm text-slate-600 list-decimal pl-5 mb-4 space-y-1">
+            <li>উপরের নম্বরে <b>{{ \App\Services\Billing::money($balance) }}</b> পাঠান</li>
+            <li>মেসেজে পাওয়া Transaction ID নিচে দিন</li>
+        </ol>
+        @if(filled(\App\Models\Setting::get('manual_payment_instructions')))<p class="text-xs text-slate-500 whitespace-pre-line mb-4">{{ \App\Models\Setting::get('manual_payment_instructions') }}</p>@endif
         <form method="POST" action="{{ route('client.pay.manual', $invoice) }}" class="space-y-3">@csrf
-            <select name="method" class="w-full border rounded-lg px-3 py-2"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Bank</option></select>
-            <input name="trx_id" required placeholder="Transaction ID" class="w-full border rounded-lg px-3 py-2">
-            <input name="amount" type="number" step="0.01" required value="{{ $balance }}" class="w-full border rounded-lg px-3 py-2">
-            <input name="note" placeholder="যে নম্বর থেকে পাঠিয়েছেন (ঐচ্ছিক)" class="w-full border rounded-lg px-3 py-2">
-            <button class="w-full bg-slate-800 text-white rounded-lg py-2 font-semibold">তথ্য জমা দিন</button>
+            <select name="method" required class="w-full border rounded-lg px-3 py-2">@foreach($manual as $m)<option value="{{ $m['key'] }}" @selected(old('method') === $m['key'])>{{ $m['label'] }}</option>@endforeach</select>
+            <input name="sender" required value="{{ old('sender') }}" placeholder="যে নম্বর থেকে পাঠিয়েছেন (01XXXXXXXXX)" class="w-full border rounded-lg px-3 py-2">
+            <input name="trx_id" required value="{{ old('trx_id') }}" placeholder="Transaction ID (যেমন 9AB7CD12EF)" class="w-full border rounded-lg px-3 py-2 font-mono uppercase">
+            <input name="amount" type="number" step="0.01" required value="{{ old('amount', $balance) }}" class="w-full border rounded-lg px-3 py-2">
+            <button class="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg py-2.5 font-semibold">পেমেন্ট জমা দিন</button>
         </form>
     </div>
+    @elseif(! app(\App\Services\Gateways\BkashGateway::class)->enabled() && ! app(\App\Services\Gateways\SslcommerzGateway::class)->enabled())
+        <div class="bg-white rounded-xl shadow p-6 text-sm text-slate-600">পেমেন্টের জন্য সাপোর্ট টিকেট খুলুন বা আমাদের সাথে যোগাযোগ করুন।</div>
+    @endif
 @endif
 </div>
 </div>
