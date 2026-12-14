@@ -30,8 +30,9 @@ class DomainController extends Controller
             if (preg_match(self::NAME_RULE, $sld)) {
                 $typedTld = Str::contains($query, '.') ? Str::after($query, '.') : null;
                 $ordered = $tlds->sortBy(fn (TldPrice $t): int => $t->tld === $typedTld ? 0 : 1)->take(8);
-                $names = $ordered->map(fn (TldPrice $t): string => $sld.'.'.$t->tld)->values()->all();
-                $availability = $manager->check($names);
+                // Extensions sold by hand (such as .com.bd) are not checked at the registrar, which cannot sell them.
+                $names = $ordered->filter(fn (TldPrice $t): bool => $t->auto_register)->map(fn (TldPrice $t): string => $sld.'.'.$t->tld)->values()->all();
+                $availability = $names ? $manager->check($names) : [];
                 foreach ($ordered as $tld) {
                     $name = $sld.'.'.$tld->tld;
                     $results[] = ['domain' => $name, 'price' => $tld, 'available' => $availability[$name] ?? null];
@@ -54,7 +55,7 @@ class DomainController extends Controller
         if ($active) {
             return back()->with('err', 'এই ডোমেইনটা আগেই অর্ডার করা হয়েছে।');
         }
-        if (($manager->check([$name])[$name] ?? null) === false) {
+        if (TldPrice::forDomain($name)->auto_register && ($manager->check([$name])[$name] ?? null) === false) {
             return back()->with('err', "{$name} ডোমেইনটা খালি নেই। অন্য নাম খুঁজুন।");
         }
         $invoice = $billing->orderDomain($request->user(), $name, (int) $data['years']);

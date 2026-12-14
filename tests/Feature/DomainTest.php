@@ -278,4 +278,14 @@ class DomainTest extends TestCase
         $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'rahimshop.com.bd', 'years' => 1])->assertSessionMissing('err');
         $this->assertSame(2, Domain::count());
     }
+
+    public function test_manual_extensions_are_not_checked_at_the_registrar(): void
+    {
+        config(['registrar.driver' => 'namesilo', 'registrar.namesilo.api_key' => 'NSKEY']);
+        Http::fake(['www.namesilo.com/api/*' => Http::response(['reply' => ['code' => 300, 'unavailable' => ['domain' => 'rahimshop.com'], 'invalid' => ['domain' => 'rahimshop.com.bd']]])]);
+
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'rahimshop.com.bd', 'years' => 1])->assertSessionMissing('err');
+        $this->assertSame(1, Domain::count());
+        Http::assertNothingSent();
+    }
 }
