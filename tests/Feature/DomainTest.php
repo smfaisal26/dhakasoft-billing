@@ -8,6 +8,7 @@ use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Registrars\DomainManager;
+use App\Services\Registrars\NameSiloRegistrar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -226,5 +227,19 @@ class DomainTest extends TestCase
 
         $this->assertSame('failed', $domain->status);
         $this->assertStringContainsString('NameSilo 261', $domain->registrar_log);
+    }
+
+    public function test_namesilo_availability_handles_single_item_shapes(): void
+    {
+        config(['registrar.driver' => 'namesilo', 'registrar.namesilo.api_key' => 'NSKEY']);
+        Http::fake(['www.namesilo.com/api/*' => Http::response(['reply' => [
+            'code' => 300,
+            'available' => ['domain' => ['domain' => 'free-one.com', 'price' => 12]],
+            'unavailable' => ['domain' => 'google.com'],
+        ]])]);
+
+        $result = (new NameSiloRegistrar)->check(['free-one.com', 'google.com', 'other.net']);
+
+        $this->assertSame(['free-one.com' => true, 'google.com' => false, 'other.net' => null], $result);
     }
 }

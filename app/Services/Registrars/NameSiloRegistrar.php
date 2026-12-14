@@ -57,8 +57,8 @@ class NameSiloRegistrar implements Registrar
     public function check(array $domains): array
     {
         $reply = $this->call('checkRegisterAvailability', ['domains' => implode(',', $domains)]);
-        $available = array_map(fn ($row) => is_array($row) ? strtolower((string) ($row['domain'] ?? '')) : strtolower((string) $row), $this->asList($reply['available'] ?? []));
-        $taken = array_map(fn ($row) => is_array($row) ? strtolower((string) ($row['domain'] ?? '')) : strtolower((string) $row), array_merge($this->asList($reply['unavailable'] ?? []), $this->asList($reply['invalid'] ?? [])));
+        $available = $this->domainNames($reply['available'] ?? []);
+        $taken = array_merge($this->domainNames($reply['unavailable'] ?? []), $this->domainNames($reply['invalid'] ?? []));
 
         $result = [];
         foreach ($domains as $name) {
@@ -67,6 +67,28 @@ class NameSiloRegistrar implements Registrar
         }
 
         return $result;
+    }
+
+    /**
+     * Pull domain names out of an availability group. NameSilo sends a list of rows, or for a
+     * single entry an object wrapped as {"domain": row-or-name}.
+     *
+     * @return list<string>
+     */
+    private function domainNames(mixed $group): array
+    {
+        if (is_array($group) && ! array_is_list($group) && array_key_exists('domain', $group) && (is_array($group['domain']) || count($group) === 1)) {
+            $group = $group['domain'];
+        }
+        $names = [];
+        foreach ($this->asList($group) as $row) {
+            $name = is_array($row) ? ($row['domain'] ?? null) : $row;
+            if (is_string($name) && $name !== '') {
+                $names[] = strtolower($name);
+            }
+        }
+
+        return $names;
     }
 
     /**
