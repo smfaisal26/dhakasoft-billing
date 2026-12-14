@@ -1,0 +1,143 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Domain;
+use App\Models\Invoice;
+use App\Models\TldPrice;
+use App\Models\User;
+use App\Services\Billing;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class DomainTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        $this->client = User::create(['name' => 'Rahim', 'email' => 'rahim@test.com', 'phone' => '01711111111', 'password' => 'password123']);
+    }
+
+    private function enableLogicBoxes(): void
+    {
+        config(['registrar.driver' => 'logicboxes', 'registrar.logicboxes' => ['test_mode' => true, 'reseller_id' => '123', 'api_key' => 'KEY']]);
+    }
+
+    private function orderAndPay(string $name = 'rahimshop.com', int $years = 1): Domain
+    {
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => $name, 'years' => $years])->assertRedirect();
+        app(Billing::class)->markInvoicePaid(Invoice::latest('id')->first());
+
+        return Domain::where('domain', $name)->first();
+    }
+
+    public function test_tld_matching_prefers_longest_suffix(): void
+    {
+        $this->assertSame('com.bd', TldPrice::forDomain('shop.com.bd')->tld);
+        $this->assertSame('com', TldPrice::forDomain('shop.com')->tld);
+        $this->assertNull(TldPrice::forDomain('shop.unknown'));
+    }
+
+    public function test_search_shows_availability_from_registrar(): void
+    {
+        $this->enableLogicBoxes();
+        Http::fake(['test.httpapi.com/api/domains/available.json*' => Http::response([
+            'rahimshop.com' => ['status' => 'regthroughothers'],
+            'rahimshop.net' => ['status' => 'available'],
+        ])]);
+        $this->get(route('domains.search', ['q' => 'rahimshop.com']))->assertOk()
+            ->assertSee('ইতিমধ্যে রেজিস্টার করা')->assertSee('পাওয়া যাচ্ছে');
+    }
+
+    public function test_paid_order_registers_domain_through_logicboxes(): void
+    {
+        $this->enableLogicBoxes();
+        Http::fake([
+            'test.httpapi.com/api/customers/details.json*' => Http::response(['status' => 'ERROR', 'message' => 'not found'], 500),
+            'test.httpapi.com/api/customers/signup.json' => Http::response('555'),
+            'test.httpapi.com/api/contacts/add.json' => Http::response('777'),
+            'test.httpapi.com/api/domains/register.json' => Http::response(['entityid' => '9001', 'status' => 'Success']),
+            'test.httpapi.com/api/domains/details.json*' => Http::response(['endtime' => (string) now()->addYears(2)->timestamp, 'ns1' => 'ns1.dhakasoftbd.com']),
+        ]);
+        $domain = $this->orderAndPay('rahimshop.com', 2);
+
+        $this->assertEquals(3100, (float) Invoice::first()->total);
+        $this->assertSame('active', $domain->status);
+        $this->assertSame('9001', $domain->registrar_order_id);
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'domains/register.json')
+            && str_contains($r->body(), 'domain-name=rahimshop.com') && str_contains($r->body(), 'years=2')
+            && str_contains($r->body(), 'reg-contact-id=777') && str_contains($r->body(), 'invoice-option=NoInvoice'));
+    }
+
+    public function test_registrar_error_marks_failed_without_breaking_payment(): void
+    {
+        $this->enableLogicBoxes();
+        Http::fake([
+            'test.httpapi.com/api/customers/details.json*' => Http::response(['customerid' => '555']),
+            'test.httpapi.com/api/contacts/add.json' => Http::response('777'),
+            'test.httpapi.com/api/domains/register.json' => Http::response(['status' => 'ERROR', 'message' => 'Insufficient funds'], 500),
+        ]);
+        $domain = $this->orderAndPay();
+
+        $this->assertSame('paid', Invoice::first()->status);
+        $this->assertSame('failed', $domain->status);
+        $this->assertStringContainsString('Insufficient funds', $domain->registrar_log);
+    }
+
+    public function test_without_registrar_admin_registers_manually(): void
+    {
+        $domain = $this->orderAndPay('rahimshop.com.bd');
+
+        $this->assertSame('pending', $domain->status);
+        $this->assertFalse($domain->auto_register);
+        $admin = User::where('role', 'admin')->first();
+        $this->actingAs($admin)->get(route('admin.domains.show', $domain))->assertOk();
+        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => '2027-12-15', 'recurring_amount' => 1200])->assertRedirect();
+        $this->assertSame('active', $domain->fresh()->status);
+    }
+
+    public function test_renewal_invoice_created_before_expiry_and_payment_extends(): void
+    {
+        Carbon::setTestNow('2026-12-15');
+        $domain = Domain::create(['user_id' => $this->client->id, 'domain' => 'old.com', 'status' => 'active', 'recurring_amount' => 1650, 'expiry_date' => '2027-01-10']);
+
+        $this->assertSame(1, app(Billing::class)->runDaily(Carbon::parse('2026-12-15'))['invoices']);
+        $this->assertSame(0, app(Billing::class)->runDaily(Carbon::parse('2026-12-16'))['invoices']);
+        $invoice = Invoice::latest('id')->first();
+        $this->assertEquals(1650, (float) $invoice->total);
+
+        app(Billing::class)->markInvoicePaid($invoice);
+        $this->assertSame('2028-01-10', $domain->fresh()->expiry_date->toDateString());
+
+        app(Billing::class)->runDaily(Carbon::parse('2028-01-11'));
+        $this->assertSame('expired', $domain->fresh()->status);
+    }
+
+    public function test_client_pages_and_ownership(): void
+    {
+        $domain = $this->orderAndPay('rahimshop.com.bd');
+        $domain->update(['status' => 'active']);
+        $this->actingAs($this->client)->get(route('client.domains'))->assertOk()->assertSee('rahimshop.com.bd');
+        $this->actingAs($this->client)->get(route('client.domains.show', $domain))->assertOk();
+        $this->actingAs($this->client)->post(route('client.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertRedirect();
+        $this->assertSame(['ns1.cloudflare.com', 'ns2.cloudflare.com'], $domain->fresh()->nameservers);
+
+        $other = User::create(['name' => 'X', 'email' => 'x@test.com', 'password' => 'password123']);
+        $this->actingAs($other)->get(route('client.domains.show', $domain))->assertNotFound();
+        $this->actingAs($this->client)->post(route('client.domains.order'), ['domain' => 'rahimshop.com.bd', 'years' => 1])->assertSessionHas('err');
+
+        $admin = User::where('role', 'admin')->first();
+        $this->actingAs($admin)->get(route('admin.domains'))->assertOk();
+        $this->actingAs($admin)->get(route('admin.tlds'))->assertOk()->assertSee('com.bd');
+        $this->actingAs($admin)->post(route('admin.tlds.store'), ['tld' => '.shop', 'register_price' => 500, 'renew_price' => 2500, 'active' => 1])->assertRedirect();
+        $this->assertNotNull(TldPrice::where('tld', 'shop')->first());
+    }
+}

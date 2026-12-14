@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Provisioning\Provisioner;
+use App\Services\Registrars\DomainManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -16,7 +19,7 @@ use Illuminate\Support\Facades\Mail;
 
 class Billing
 {
-    public function __construct(private Provisioner $provisioner) {}
+    public function __construct(private Provisioner $provisioner, private DomainManager $domains) {}
 
     public static function money(float|string|null $amount): string
     {
@@ -61,6 +64,38 @@ class Billing
             }
 
             return $this->createInvoice($user, $items, $today);
+        });
+    }
+
+    /**
+     * Create a pending domain plus its registration invoice.
+     *
+     * @param  list<string>|null  $nameservers
+     */
+    public function orderDomain(User $user, string $domainName, int $years, ?array $nameservers = null): Invoice
+    {
+        $domainName = strtolower(trim($domainName));
+        $price = TldPrice::forDomain($domainName);
+        abort_unless($price, 422, 'This domain extension is not available.');
+
+        return DB::transaction(function () use ($user, $domainName, $years, $nameservers, $price) {
+            $domain = Domain::create([
+                'user_id' => $user->id,
+                'domain' => $domainName,
+                'status' => 'pending',
+                'years' => $years,
+                'recurring_amount' => $price->renew_price,
+                'auto_register' => $price->auto_register,
+                'nameservers' => $nameservers ?: null,
+            ]);
+
+            return $this->createInvoice($user, [[
+                'domain_id' => $domain->id,
+                'domain_action' => 'register',
+                'domain_years' => $years,
+                'description' => "Domain Registration - {$domainName} ({$years} year".($years > 1 ? 's' : '').')',
+                'amount' => round((float) $price->register_price * $years, 2),
+            ]], Carbon::today());
         });
     }
 
@@ -132,6 +167,19 @@ class Billing
             }
         });
 
+        foreach ($invoice->items()->whereNotNull('domain_id')->with('domain.user')->get() as $item) {
+            $domain = $item->domain;
+            if (! $domain || $domain->status === 'cancelled') {
+                continue;
+            }
+            $years = max(1, (int) $item->domain_years);
+            if ($item->domain_action === 'register' && in_array($domain->status, ['pending', 'failed'], true)) {
+                $this->domains->register($domain, $years);
+            } elseif ($item->domain_action === 'renew') {
+                $this->domains->renew($domain, $years);
+            }
+        }
+
         // Server calls happen outside the DB transaction so a slow or failed server never blocks the payment.
         foreach ($changed as [$service, $previous]) {
             $service->load('product.server', 'server', 'user');
@@ -188,6 +236,32 @@ class Billing
             ]], $start->copy());
             $stats['invoices']++;
         }
+
+        // 1b. Domain renewal invoices and expiry
+        $domainHorizon = $today->copy()->addDays((int) config('registrar.renew_days_before'));
+        $dueDomains = Domain::with('user')->whereIn('status', ['active', 'expired'])->where('auto_renew', true)
+            ->whereNotNull('expiry_date')->whereDate('expiry_date', '<=', $domainHorizon)
+            ->whereDate('expiry_date', '>=', $today->copy()->subDays(30))->get();
+        foreach ($dueDomains as $domain) {
+            $exists = $domain->invoiceItems()->where('domain_action', 'renew')->whereDate('period_start', $domain->expiry_date)
+                ->whereHas('invoice', fn ($q) => $q->where('status', '!=', 'cancelled'))->exists();
+            if ($exists) {
+                continue;
+            }
+            $price = TldPrice::forDomain($domain->domain);
+            $amount = $price ? (float) $price->renew_price : (float) $domain->recurring_amount;
+            $this->createInvoice($domain->user, [[
+                'domain_id' => $domain->id,
+                'domain_action' => 'renew',
+                'domain_years' => 1,
+                'period_start' => $domain->expiry_date,
+                'period_end' => $domain->expiry_date->copy()->addYear(),
+                'description' => "Domain Renewal - {$domain->domain} (1 year, expires {$domain->expiry_date->format('d/m/Y')})",
+                'amount' => $amount,
+            ]], $domain->expiry_date->copy());
+            $stats['invoices']++;
+        }
+        Domain::where('status', 'active')->whereDate('expiry_date', '<', $today)->update(['status' => 'expired']);
 
         // 2. Reminders (due soon or overdue, at most once every 3 days)
         $remindHorizon = $today->copy()->addDays((int) Setting::get('reminder_days_before_due'));

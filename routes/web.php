@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Client\ClientController as C;
+use App\Http\Controllers\Client\DomainController as D;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PaymentController as P;
 use App\Http\Controllers\TicketController as T;
@@ -11,6 +13,7 @@ use App\Http\Middleware\AdminOnly;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware('throttle:30,1');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -29,6 +32,12 @@ Route::middleware('auth')->prefix('client')->name('client.')->group(function () 
     Route::get('/', [C::class, 'dashboard'])->name('dashboard');
     Route::get('/order/{product}', [C::class, 'orderForm'])->name('order');
     Route::post('/order/{product}', [C::class, 'placeOrder']);
+    Route::post('/domains/order', [D::class, 'order'])->name('domains.order');
+    Route::get('/domains', [D::class, 'index'])->name('domains');
+    Route::get('/domains/{domain}', [D::class, 'show'])->name('domains.show');
+    Route::post('/domains/{domain}/nameservers', [D::class, 'nameservers'])->name('domains.nameservers');
+    Route::post('/domains/{domain}/epp', [D::class, 'epp'])->name('domains.epp')->middleware('throttle:5,1');
+    Route::post('/domains/{domain}/auto-renew', [D::class, 'toggleAutoRenew'])->name('domains.autorenew');
     Route::get('/services', [C::class, 'services'])->name('services');
     Route::get('/services/{service}', [C::class, 'service'])->name('services.show');
     Route::get('/invoices', [C::class, 'invoices'])->name('invoices');
@@ -64,6 +73,14 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/services/{service}', [A::class, 'service'])->name('services.show');
     Route::post('/services/{service}', [A::class, 'serviceUpdate'])->name('services.update');
     Route::post('/services/{service}/module', [A::class, 'serviceModule'])->name('services.module');
+    Route::get('/domains', [AD::class, 'index'])->name('domains');
+    Route::get('/domains/{domain}', [AD::class, 'show'])->name('domains.show');
+    Route::post('/domains/{domain}', [AD::class, 'update'])->name('domains.update');
+    Route::post('/domains/{domain}/action', [AD::class, 'action'])->name('domains.action');
+    Route::get('/tlds', [AD::class, 'tlds'])->name('tlds');
+    Route::post('/tlds', [AD::class, 'tldSave'])->name('tlds.store');
+    Route::post('/tlds/{tld}', [AD::class, 'tldSave'])->name('tlds.update');
+    Route::post('/tlds/{tld}/delete', [AD::class, 'tldDelete'])->name('tlds.delete');
     Route::get('/servers', [S::class, 'index'])->name('servers');
     Route::get('/servers/new', [S::class, 'form'])->name('servers.create');
     Route::post('/servers', [S::class, 'save'])->name('servers.store');

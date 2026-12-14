@@ -20,11 +20,11 @@
         <nav class="flex flex-wrap gap-1 text-sm flex-1">
             @auth
                 @if($admin)
-                    @foreach(['admin.dashboard' => 'ড্যাশবোর্ড', 'admin.clients' => 'ক্লায়েন্ট', 'admin.products' => 'প্রোডাক্ট', 'admin.services' => 'সার্ভিস', 'admin.invoices' => 'ইনভয়েস', 'admin.payments' => 'পেমেন্ট', 'admin.tickets' => 'টিকেট', 'admin.servers' => 'সার্ভার', 'admin.settings' => 'সেটিংস'] as $r => $l)
+                    @foreach(['admin.dashboard' => 'ড্যাশবোর্ড', 'admin.clients' => 'ক্লায়েন্ট', 'admin.products' => 'প্রোডাক্ট', 'admin.services' => 'সার্ভিস', 'admin.domains' => 'ডোমেইন', 'admin.tlds' => 'TLD দাম', 'admin.invoices' => 'ইনভয়েস', 'admin.payments' => 'পেমেন্ট', 'admin.tickets' => 'টিকেট', 'admin.servers' => 'সার্ভার', 'admin.settings' => 'সেটিংস'] as $r => $l)
                         <a href="{{ route($r) }}" class="px-3 py-1.5 rounded hover:bg-white/10 {{ request()->routeIs($r.'*') ? 'bg-white/15' : '' }}">{{ $l }}</a>
                     @endforeach
                 @else
-                    @foreach(['client.dashboard' => 'ড্যাশবোর্ড', 'client.services' => 'আমার সার্ভিস', 'client.invoices' => 'ইনভয়েস', 'client.tickets' => 'সাপোর্ট', 'home' => 'নতুন অর্ডার'] as $r => $l)
+                    @foreach(['client.dashboard' => 'ড্যাশবোর্ড', 'client.services' => 'আমার সার্ভিস', 'client.domains' => 'আমার ডোমেইন', 'client.invoices' => 'ইনভয়েস', 'client.tickets' => 'সাপোর্ট', 'home' => 'নতুন অর্ডার', 'domains.search' => 'ডোমেইন খুঁজুন'] as $r => $l)
                         <a href="{{ route($r) }}" class="px-3 py-1.5 rounded hover:bg-white/10 {{ request()->routeIs($r) || request()->routeIs($r.'.*') ? 'bg-white/15' : '' }}">{{ $l }}</a>
                     @endforeach
                 @endif

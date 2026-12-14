@@ -3,7 +3,11 @@
 @section('content')
 <div class="text-center mb-10">
     <h1 class="text-3xl font-bold">আপনার জন্য সেরা প্ল্যান বেছে নিন</h1>
-    <p class="text-slate-500 mt-2">দ্রুত, নিরাপদ, আর bKash ও কার্ডে পেমেন্টের সুবিধা</p>
+    <p class="text-slate-500 mt-2">দ্রুত, নিরাপদ, আর bKash ও নগদে পেমেন্টের সুবিধা</p>
+    <form method="GET" action="{{ route('domains.search') }}" class="mt-6 max-w-xl mx-auto flex gap-2">
+        <input name="q" placeholder="ডোমেইন খুঁজুন, যেমন yourbusiness.com" class="flex-1 border rounded-xl px-4 py-3">
+        <button class="bg-indigo-600 text-white rounded-xl px-5 font-semibold">খুঁজুন</button>
+    </form>
 </div>
 <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
     @forelse($products as $p)
