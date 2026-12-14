@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Provisioning\Provisioner;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Mail;
 
 class Billing
 {
+    public function __construct(private Provisioner $provisioner) {}
+
     public static function money(float|string|null $amount): string
     {
         return Setting::get('currency_symbol').number_format((float) $amount, 2);
@@ -108,7 +111,9 @@ class Billing
 
     public function markInvoicePaid(Invoice $invoice): void
     {
-        DB::transaction(function () use ($invoice) {
+        /** @var array<int, array{0: Service, 1: string}> $changed */
+        $changed = [];
+        DB::transaction(function () use ($invoice, &$changed) {
             $invoice->update(['status' => 'paid', 'paid_at' => now()]);
             foreach ($invoice->items()->whereNotNull('service_id')->with('service')->get() as $item) {
                 $service = $item->service;
@@ -120,13 +125,38 @@ class Billing
                     $updates['next_due_date'] = $item->period_end;
                 }
                 if (in_array($service->status, ['pending', 'suspended'], true)) {
+                    $changed[] = [$service, $service->status];
                     $updates['status'] = 'active';
                 }
                 $service->update($updates);
             }
         });
+
+        // Server calls happen outside the DB transaction so a slow or failed server never blocks the payment.
+        foreach ($changed as [$service, $previous]) {
+            $service->load('product.server', 'server', 'user');
+            if ($previous === 'pending' && $this->provisioner->create($service)) {
+                $this->sendWelcome($service->fresh(['server', 'user', 'product']));
+            } elseif ($previous === 'suspended') {
+                $this->provisioner->unsuspend($service);
+            }
+        }
+
         $this->notify($invoice->user, 'Payment received - '.$invoice->number,
             "Dear {$invoice->user->name},\n\nThank you! We received payment for invoice {$invoice->number} (".self::money($invoice->total).').');
+    }
+
+    public function sendWelcome(Service $service): void
+    {
+        if (! $service->username || ! $service->server) {
+            return;
+        }
+        $ns = array_filter([$service->server->nameserver1, $service->server->nameserver2]);
+        $this->notify($service->user, 'Your hosting account is ready - '.$service->domain,
+            "Dear {$service->user->name},\n\nYour hosting account for {$service->domain} is ready.\n\n"
+            ."cPanel: {$service->server->cpanelUrl()}\nUsername: {$service->username}\nPassword: {$service->cpanelPassword()}\n"
+            .($ns ? "\nPlease point your domain to these nameservers:\n".implode("\n", $ns)."\n" : '')
+            ."\nYou can also see these details in the client area: ".route('client.services.show', $service));
     }
 
     /** Daily cron: renewal invoices, reminders, suspensions. Returns counts. */
@@ -180,6 +210,7 @@ class Billing
             ->get();
         foreach ($overdue as $service) {
             $service->update(['status' => 'suspended']);
+            $this->provisioner->suspend($service->load('product', 'server'));
             $this->notify($service->user, 'Service suspended - '.$service->label(),
                 "Dear {$service->user->name},\n\nYour service {$service->label()} has been suspended due to an overdue invoice. Please pay to reactivate it.");
             $stats['suspended']++;

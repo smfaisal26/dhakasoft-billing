@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Client\ClientController as C;
 use App\Http\Controllers\HomeController;
@@ -62,6 +63,13 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/services', [A::class, 'services'])->name('services');
     Route::get('/services/{service}', [A::class, 'service'])->name('services.show');
     Route::post('/services/{service}', [A::class, 'serviceUpdate'])->name('services.update');
+    Route::post('/services/{service}/module', [A::class, 'serviceModule'])->name('services.module');
+    Route::get('/servers', [S::class, 'index'])->name('servers');
+    Route::get('/servers/new', [S::class, 'form'])->name('servers.create');
+    Route::post('/servers', [S::class, 'save'])->name('servers.store');
+    Route::get('/servers/{server}/edit', [S::class, 'form'])->name('servers.edit');
+    Route::post('/servers/{server}', [S::class, 'save'])->name('servers.update');
+    Route::post('/servers/{server}/test', [S::class, 'test'])->name('servers.test');
     Route::get('/invoices', [A::class, 'invoices'])->name('invoices');
     Route::get('/invoices/new', [A::class, 'invoiceForm'])->name('invoices.create');
     Route::post('/invoices', [A::class, 'invoiceStore'])->name('invoices.store');

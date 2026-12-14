@@ -6,6 +6,13 @@
     <form method="POST" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}" class="space-y-4">@csrf
         <div><label class="block text-sm mb-1">নাম</label><input name="name" value="{{ old('name', $product->name) }}" required class="w-full border rounded-lg px-3 py-2"></div>
         <div><label class="block text-sm mb-1">টাইপ</label><select name="type" class="w-full border rounded-lg px-3 py-2">@foreach(['hosting', 'domain', 'service'] as $t)<option @selected(old('type', $product->type) === $t)>{{ $t }}</option>@endforeach</select></div>
+        <div class="rounded-lg bg-slate-50 p-4 space-y-3">
+            <div><label class="block text-sm mb-1">অটো সেটআপ মডিউল</label><select name="module" class="w-full border rounded-lg px-3 py-2"><option value="none">কোনোটি না (ম্যানুয়াল)</option><option value="cpanel" @selected(old('module', $product->module) === 'cpanel')>cPanel / WHM</option></select></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="block text-sm mb-1">সার্ভার</label><select name="server_id" class="w-full border rounded-lg px-3 py-2"><option value="">অটো (সবচেয়ে ফাঁকা)</option>@foreach($servers as $sv)<option value="{{ $sv->id }}" @selected(old('server_id', $product->server_id) == $sv->id)>{{ $sv->name }}</option>@endforeach</select></div>
+                <div><label class="block text-sm mb-1">WHM প্যাকেজের নাম</label><input name="package_name" value="{{ old('package_name', $product->package_name) }}" placeholder="root_starter" class="w-full border rounded-lg px-3 py-2"></div>
+            </div>
+        </div>
         <div><label class="block text-sm mb-1">বিবরণ (প্রতি লাইনে একটি ফিচার)</label><textarea name="description" rows="5" class="w-full border rounded-lg px-3 py-2">{{ old('description', $product->description) }}</textarea></div>
         <div class="grid grid-cols-3 gap-3">
             <div><label class="block text-sm mb-1">মাসিক দাম</label><input name="price_monthly" type="number" step="0.01" value="{{ old('price_monthly', $product->price_monthly) }}" class="w-full border rounded-lg px-3 py-2"></div>

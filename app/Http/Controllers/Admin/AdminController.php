@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Server;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Billing;
+use App\Services\Provisioning\Provisioner;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
@@ -89,7 +93,10 @@ class AdminController extends Controller
 
     public function productForm(?Product $product = null)
     {
-        return view('admin.product-form', ['product' => $product ?? new Product(['active' => true, 'requires_domain' => true])]);
+        return view('admin.product-form', [
+            'product' => $product ?? new Product(['active' => true, 'requires_domain' => true, 'module' => 'none']),
+            'servers' => Server::orderBy('name')->get(),
+        ]);
     }
 
     public function productSave(Request $request, ?Product $product = null)
@@ -97,6 +104,9 @@ class AdminController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'type' => 'required|in:hosting,domain,service',
+            'module' => 'nullable|in:none,cpanel',
+            'server_id' => 'nullable|exists:servers,id',
+            'package_name' => 'nullable|string|max:100',
             'description' => 'nullable|string|max:5000',
             'price_monthly' => 'nullable|numeric|min:0',
             'price_yearly' => 'nullable|numeric|min:0',
@@ -108,6 +118,9 @@ class AdminController extends Controller
         if ($data['price_monthly'] === null && $data['price_yearly'] === null) {
             return back()->withInput()->withErrors(['price_monthly' => 'অন্তত একটি দাম (মাসিক বা বার্ষিক) দিন।']);
         }
+        $data['module'] ??= 'none';
+        $data['server_id'] ??= null;
+        $data['package_name'] ??= null;
         $data['setup_fee'] ??= 0;
         $data['sort'] ??= 0;
         $data['active'] = $request->boolean('active');
@@ -131,7 +144,7 @@ class AdminController extends Controller
 
     public function service(Service $service)
     {
-        return view('admin.service', ['service' => $service->load('user', 'product', 'invoiceItems.invoice')]);
+        return view('admin.service', ['service' => $service->load('user', 'product', 'server', 'invoiceItems.invoice')]);
     }
 
     public function serviceUpdate(Request $request, Service $service)
@@ -147,6 +160,37 @@ class AdminController extends Controller
         $service->update($data);
 
         return back()->with('ok', 'সার্ভিস আপডেট হয়েছে।');
+    }
+
+    public function serviceModule(Request $request, Service $service, Provisioner $provisioner, Billing $billing): RedirectResponse
+    {
+        $action = $request->validate(['action' => 'required|in:create,suspend,unsuspend,terminate,change_package,reset_password,welcome'])['action'];
+        $service->load('product.server', 'server', 'user');
+        if ($action === 'welcome') {
+            $billing->sendWelcome($service);
+
+            return back()->with('ok', 'ওয়েলকাম ইমেইল পাঠানো হয়েছে।');
+        }
+        $ok = match ($action) {
+            'create' => $provisioner->create($service),
+            'suspend' => $provisioner->suspend($service, 'Suspended by admin'),
+            'unsuspend' => $provisioner->unsuspend($service),
+            'terminate' => $provisioner->terminate($service),
+            'change_package' => $provisioner->changePackage($service),
+            'reset_password' => $provisioner->resetPassword($service),
+        };
+        if ($ok) {
+            $status = ['create' => 'active', 'suspend' => 'suspended', 'unsuspend' => 'active', 'terminate' => 'cancelled'][$action] ?? null;
+            if ($status) {
+                $service->update(['status' => $status]);
+            }
+            if ($action === 'create') {
+                $billing->sendWelcome($service->fresh(['server', 'user', 'product']));
+            }
+        }
+        $last = Str::afterLast((string) $service->fresh()->provision_log, "\n");
+
+        return back()->with($ok ? 'ok' : 'err', $last ?: 'এই প্রোডাক্টে cPanel মডিউল চালু নেই।');
     }
 
     public function serviceCreate(Request $request, User $user, Billing $billing)

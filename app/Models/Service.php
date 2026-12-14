@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Service extends Model
 {
-    protected $fillable = ['user_id', 'product_id', 'domain', 'billing_cycle', 'price', 'status', 'next_due_date', 'admin_notes'];
+    protected $fillable = ['user_id', 'product_id', 'server_id', 'domain', 'billing_cycle', 'price', 'status', 'next_due_date', 'admin_notes'];
+
+    protected $hidden = ['password'];
 
     protected function casts(): array
     {
@@ -19,6 +21,20 @@ class Service extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
+    }
+
+    public function cpanelPassword(): ?string
+    {
+        try {
+            return $this->password ? decrypt($this->password) : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function product(): BelongsTo

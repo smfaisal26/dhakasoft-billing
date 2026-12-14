@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Billing;
@@ -170,8 +171,8 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.invoices.show', $invoice))->assertOk();
         $this->actingAs($this->admin)->get(route('admin.tickets.show', $ticket))->assertOk();
         $this->actingAs($this->admin)->post(route('admin.cron.run'))->assertRedirect();
-        $this->actingAs($this->admin)->post(route('admin.settings'), array_merge(\App\Models\Setting::DEFAULTS, ['company_name' => 'Test Co']))->assertRedirect();
-        $this->assertSame('Test Co', \App\Models\Setting::get('company_name'));
+        $this->actingAs($this->admin)->post(route('admin.settings'), array_merge(Setting::DEFAULTS, ['company_name' => 'Test Co']))->assertRedirect();
+        $this->assertSame('Test Co', Setting::get('company_name'));
         $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Custom work', 'amount' => 500]]])->assertRedirect();
         $this->actingAs($this->admin)->post(route('admin.products.store'), ['name' => 'VPS', 'type' => 'service', 'price_monthly' => 1500, 'active' => 1])->assertRedirect(route('admin.products'));
         $this->actingAs($this->admin)->post(route('admin.clients.store'), ['name' => 'New', 'email' => 'n@test.com', 'status' => 'active', 'password' => 'password123'])->assertRedirect();

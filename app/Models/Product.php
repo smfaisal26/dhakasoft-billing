@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $fillable = ['name', 'type', 'description', 'price_monthly', 'price_yearly', 'setup_fee', 'requires_domain', 'active', 'sort'];
+    protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'setup_fee', 'requires_domain', 'active', 'sort'];
 
     protected function casts(): array
     {
@@ -18,6 +19,11 @@ class Product extends Model
             'requires_domain' => 'boolean',
             'active' => 'boolean',
         ];
+    }
+
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
     }
 
     public function services(): HasMany

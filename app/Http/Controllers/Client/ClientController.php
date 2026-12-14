@@ -52,7 +52,7 @@ class ClientController extends Controller
     {
         abort_unless($service->user_id === $request->user()->id, 404);
 
-        return view('client.service', ['service' => $service->load('product', 'invoiceItems.invoice')]);
+        return view('client.service', ['service' => $service->load('product', 'server', 'invoiceItems.invoice')]);
     }
 
     public function invoices(Request $request)
