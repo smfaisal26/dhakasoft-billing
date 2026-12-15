@@ -126,4 +126,27 @@ class ProvisioningTest extends TestCase
         $admin = User::where('role', 'admin')->first();
         $this->actingAs($admin)->post(route('admin.servers.test', Server::first()))->assertSessionHas('err');
     }
+
+    public function test_username_taken_on_server_retries_with_new_name(): void
+    {
+        Http::fake(['whm.test:2087/*' => Http::sequence()
+            ->push(['metadata' => ['result' => 0, 'reason' => 'The username “rahimsho” already exists.'], 'data' => []])
+            ->push(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => []])]);
+
+        $service = $this->orderAndPay();
+
+        $this->assertSame('active', $service->status);
+        $this->assertNotSame('rahimsho', $service->username);
+        $this->assertStringStartsWith('rahimsho', $service->username);
+    }
+
+    public function test_hosting_order_normalizes_domain_and_blocks_duplicates(): void
+    {
+        $this->fakeWhm();
+        $this->actingAs($this->client)->post(route('client.order', $this->product), ['billing_cycle' => 'monthly', 'domain' => 'https://www.RahimShop.com'])->assertRedirect();
+        $this->assertSame('rahimshop.com', Service::first()->domain);
+
+        $this->actingAs($this->client)->post(route('client.order', $this->product), ['billing_cycle' => 'monthly', 'domain' => 'rahimshop.com'])->assertSessionHasErrors('domain');
+        $this->assertSame(1, Service::count());
+    }
 }

@@ -54,7 +54,16 @@ class Provisioner
         $package = $service->product->package_name ?: 'default';
 
         return $this->attempt($service, 'create', function () use ($service, $server, $username, $password, $package): string {
-            $this->api($server)->createAccount($username, $service->domain, $password, $package, $service->user->email);
+            try {
+                $this->api($server)->createAccount($username, $service->domain, $password, $package, $service->user->email);
+            } catch (ProvisioningException $e) {
+                // The username may belong to an account made outside billing; try once with a random suffix.
+                if (! preg_match('/user ?name|exists|reserved|taken/i', $e->getMessage()) || preg_match('/domain/i', $e->getMessage())) {
+                    throw $e;
+                }
+                $username = substr($username, 0, 8).Str::lower(Str::random(4));
+                $this->api($server)->createAccount($username, $service->domain, $password, $package, $service->user->email);
+            }
             $service->forceFill(['server_id' => $server->id, 'username' => $username, 'password' => encrypt($password)])->save();
 
             return "Created {$username} on {$server->name} (package {$package}).";

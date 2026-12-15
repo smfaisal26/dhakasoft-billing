@@ -34,11 +34,18 @@ class ClientController extends Controller
     public function placeOrder(Request $request, Product $product, Billing $billing)
     {
         abort_unless($product->active, 404);
+        if ($request->filled('domain')) {
+            $request->merge(['domain' => preg_replace('#^(https?://)?(www\.)?#i', '', strtolower(trim((string) $request->input('domain'))))]);
+        }
         $data = $request->validate([
             'billing_cycle' => ['required', Rule::in(array_keys($product->cycles()))],
             'domain' => [$product->requires_domain ? 'required' : 'nullable', 'nullable', 'string', 'max:190', 'regex:/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i'],
         ]);
-        $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], isset($data['domain']) ? strtolower($data['domain']) : null);
+        $domain = isset($data['domain']) ? rtrim($data['domain'], '/') : null;
+        if ($domain && $product->module === 'cpanel' && Service::where('domain', $domain)->whereIn('status', ['pending', 'active', 'suspended'])->exists()) {
+            return back()->withInput()->withErrors(['domain' => 'এই ডোমেইনে আগে থেকেই একটা হোস্টিং আছে।']);
+        }
+        $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], $domain);
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', 'অর্ডার হয়েছে। পেমেন্ট করলেই সার্ভিস চালু হবে।');
     }
