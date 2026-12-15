@@ -10,7 +10,7 @@
         <div>
             <div class="text-2xl font-bold">{{ \App\Models\Setting::get('company_name') }}</div>
             <div class="text-sm text-slate-500 whitespace-pre-line">{{ \App\Models\Setting::get('company_address') }}
-{{ \App\Models\Setting::get('company_email') }} {{ \App\Models\Setting::get('company_phone') }}</div>
+{{ \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email') }} {{ \App\Models\Setting::get('company_phone') }}</div>
         </div>
         <div class="text-right">
             <div class="text-xl font-bold">INVOICE</div>

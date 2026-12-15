@@ -211,4 +211,11 @@ class BillingTest extends TestCase
             ->flatMap(fn ($sent) => array_map(fn ($address) => $address->getAddress(), $sent->getOriginalMessage()->getTo()));
         $this->assertContains('owner@test.com', $recipients->all());
     }
+
+    public function test_footer_shows_helpline_email_and_address(): void
+    {
+        Setting::put(['company_phone' => '01718116133', 'support_email' => 'help@test.com', 'company_address' => 'Banasree, Rampura, Dhaka - 1219']);
+
+        $this->get(route('login'))->assertOk()->assertSee('01718116133')->assertSee('help@test.com')->assertSee('Banasree, Rampura, Dhaka - 1219');
+    }
 }

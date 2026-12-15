@@ -22,6 +22,7 @@ class Setting extends Model
         'company_address' => 'Dhaka, Bangladesh',
         'company_email' => 'billing@example.com',
         'company_phone' => '',
+        'support_email' => '',
         'currency' => 'BDT',
         'currency_symbol' => '৳',
         'invoice_prefix' => 'INV-',

@@ -328,6 +328,7 @@ class AdminController extends Controller
             'company_name' => 'required|string|max:150',
             'company_address' => 'nullable|string|max:500',
             'company_email' => 'nullable|email',
+            'support_email' => 'nullable|email',
             'company_phone' => 'nullable|string|max:50',
             'currency' => 'required|string|max:10',
             'currency_symbol' => 'required|string|max:5',

@@ -4,7 +4,7 @@
 <div class="max-w-2xl mx-auto bg-white rounded-xl shadow p-8">
     <h1 class="text-2xl font-bold mb-6">সেটিংস</h1>
     <form method="POST" class="space-y-4">@csrf
-        @php($labels = ['company_name' => 'কোম্পানির নাম', 'company_address' => 'ঠিকানা', 'company_email' => 'ইমেইল', 'company_phone' => 'ফোন', 'currency' => 'কারেন্সি কোড', 'currency_symbol' => 'কারেন্সি চিহ্ন', 'invoice_prefix' => 'ইনভয়েস প্রিফিক্স', 'invoice_days_before_due' => 'ডিউর কত দিন আগে রিনিউয়াল ইনভয়েস', 'reminder_days_before_due' => 'ডিউর কত দিন আগে রিমাইন্ডার', 'suspend_days_after_due' => 'ডিউর কত দিন পর সাসপেন্ড'])
+        @php($labels = ['company_name' => 'কোম্পানির নাম', 'company_address' => 'ঠিকানা', 'company_email' => 'অ্যাডমিন ইমেইল (নোটিফিকেশন এখানে আসে)', 'support_email' => 'সাপোর্ট ইমেইল (ফুটার ও ইনভয়েসে দেখাবে)', 'company_phone' => 'হেল্পলাইন / ফোন', 'currency' => 'কারেন্সি কোড', 'currency_symbol' => 'কারেন্সি চিহ্ন', 'invoice_prefix' => 'ইনভয়েস প্রিফিক্স', 'invoice_days_before_due' => 'ডিউর কত দিন আগে রিনিউয়াল ইনভয়েস', 'reminder_days_before_due' => 'ডিউর কত দিন আগে রিমাইন্ডার', 'suspend_days_after_due' => 'ডিউর কত দিন পর সাসপেন্ড'])
         @foreach($labels as $k => $l)
             <div><label class="block text-sm mb-1">{{ $l }}</label>
             @if(in_array($k, ['company_address', 'manual_payment_instructions']))
