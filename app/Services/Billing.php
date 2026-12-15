@@ -203,7 +203,7 @@ class Billing
         foreach ($changed as [$service, $previous]) {
             $service->load('product.server', 'server', 'user');
             if ($previous === 'pending' && $this->provisioner->create($service)) {
-                $this->sendWelcome($service->fresh(['server', 'user', 'product']));
+                $this->sendWelcome($service->fresh(['server', 'user', 'product']), $invoice);
             } elseif ($previous === 'suspended') {
                 $this->provisioner->unsuspend($service);
             }
@@ -213,17 +213,28 @@ class Billing
             "Dear {$invoice->user->name},\n\nThank you! We received payment for invoice {$invoice->number} (".self::money($invoice->total).').');
     }
 
-    public function sendWelcome(Service $service): void
+    /**
+     * Email the client everything they need for a new hosting account: cPanel login, nameservers,
+     * client area login and the paid invoice.
+     */
+    public function sendWelcome(Service $service, ?Invoice $invoice = null): void
     {
         if (! $service->username || ! $service->server) {
             return;
         }
+        $user = $service->user;
         $ns = array_filter([$service->server->nameserver1, $service->server->nameserver2]);
-        $this->notify($service->user, 'Your hosting account is ready - '.$service->domain,
-            "Dear {$service->user->name},\n\nYour hosting account for {$service->domain} is ready.\n\n"
-            ."cPanel: {$service->server->cpanelUrl()}\nUsername: {$service->username}\nPassword: {$service->cpanelPassword()}\n"
-            .($ns ? "\nPlease point your domain to these nameservers:\n".implode("\n", $ns)."\n" : '')
-            ."\nYou can also see these details in the client area: ".route('client.services.show', $service));
+        $body = "Dear {$user->name},\n\nYour hosting account for {$service->domain} is ready.\n\n"
+            ."== cPanel login ==\nURL: {$service->server->cpanelUrl()}\nUsername: {$service->username}\nPassword: {$service->cpanelPassword()}\n"
+            .($ns ? "\n== Nameservers ==\nPoint your domain to:\n".implode("\n", $ns)."\n" : '')
+            ."\n== Client area (billing) ==\nURL: ".route('login')."\nEmail: {$user->email}\nPassword: the one you chose when you registered\n"
+            .'Service details: '.route('client.services.show', $service)."\n";
+        if ($invoice) {
+            $body .= "\n== Invoice ==\nInvoice {$invoice->number} - ".self::money($invoice->total)." - PAID\n".route('client.invoices.show', $invoice)."\n";
+        }
+        $body .= "\nPlease keep this email safe and change your cPanel password after first login.";
+
+        $this->notify($user, 'Your hosting account is ready - '.$service->domain, $body);
     }
 
     /** Daily cron: renewal invoices, reminders, suspensions. Returns counts. */

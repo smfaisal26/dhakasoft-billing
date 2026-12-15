@@ -56,6 +56,15 @@ class ProvisioningTest extends TestCase
         Http::assertSent(fn (Request $r): bool => str_contains($r->url(), '/json-api/createacct')
             && $r['plan'] === 'root_business' && $r['domain'] === 'rahimshop.com'
             && $r->hasHeader('Authorization', 'whm root:TOKEN123'));
+
+        $welcome = app('mailer')->getSymfonyTransport()->messages()
+            ->map(fn ($sent) => $sent->getOriginalMessage())
+            ->first(fn ($message): bool => str_contains((string) $message->getSubject(), 'hosting account is ready'));
+        $this->assertNotNull($welcome);
+        $text = $welcome->getTextBody();
+        $this->assertStringContainsString($service->cpanelPassword(), $text);
+        $this->assertStringContainsString(route('login'), $text);
+        $this->assertStringContainsString('PAID', $text);
     }
 
     public function test_failed_creation_is_logged_and_does_not_break_payment(): void
