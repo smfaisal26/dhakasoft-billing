@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Coupon;
 use App\Models\Domain;
 use App\Models\TldPrice;
 use App\Services\Billing;
@@ -40,7 +41,7 @@ class DomainController extends Controller
             }
         }
 
-        return view('domains.search', ['query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled()]);
+        return view('domains.search', ['query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled(), 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
     public function order(Request $request, Billing $billing, DomainManager $manager): RedirectResponse
@@ -58,7 +59,14 @@ class DomainController extends Controller
         if (TldPrice::forDomain($name)->auto_register && ($manager->check([$name])[$name] ?? null) === false) {
             return back()->with('err', "{$name} ডোমেইনটা খালি নেই। অন্য নাম খুঁজুন।");
         }
-        $invoice = $billing->orderDomain($request->user(), $name, (int) $data['years']);
+        $coupon = null;
+        if ($request->filled('coupon')) {
+            $coupon = Coupon::findUsable($request->input('coupon'), 'domain');
+            if (! $coupon) {
+                return back()->with('err', 'কুপন কোডটা সঠিক নয় বা মেয়াদ শেষ।');
+            }
+        }
+        $invoice = $billing->orderDomain($request->user(), $name, (int) $data['years'], null, $coupon);
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', "{$name} অর্ডার হয়েছে। পেমেন্ট হলেই রেজিস্টার হবে।");
     }

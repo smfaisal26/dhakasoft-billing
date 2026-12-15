@@ -18,6 +18,12 @@
             <label class="block text-sm font-semibold mb-2">ডোমেইন {{ $product->requires_domain ? '*' : '(ঐচ্ছিক)' }}</label>
             <input name="domain" value="{{ old('domain') }}" placeholder="example.com" class="w-full border rounded-lg px-3 py-2" {{ $product->requires_domain ? 'required' : '' }}>
         </div>
+        @if($hasCoupons)
+        <div>
+            <label class="block text-sm font-semibold mb-2">কুপন কোড (ঐচ্ছিক)</label>
+            <input name="coupon" value="{{ old('coupon') }}" class="w-full border rounded-lg px-3 py-2 uppercase">
+        </div>
+        @endif
         @if((float) $product->setup_fee > 0)<p class="text-sm text-slate-600">সেটআপ ফি: {{ \App\Services\Billing::money($product->setup_fee) }} (একবার)</p>@endif
         <button class="w-full bg-indigo-600 text-white rounded-lg py-2.5 font-semibold">অর্ডার কনফার্ম ও ইনভয়েস তৈরি</button>
     </form>

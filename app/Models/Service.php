@@ -9,13 +9,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Service extends Model
 {
-    protected $fillable = ['user_id', 'product_id', 'server_id', 'domain', 'billing_cycle', 'price', 'status', 'next_due_date', 'admin_notes'];
+    protected $fillable = ['user_id', 'product_id', 'server_id', 'domain', 'billing_cycle', 'price', 'status', 'next_due_date', 'admin_notes', 'coupon_id'];
 
     protected $hidden = ['password'];
 
     protected function casts(): array
     {
         return ['price' => 'decimal:2', 'next_due_date' => 'date'];
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     public function user(): BelongsTo

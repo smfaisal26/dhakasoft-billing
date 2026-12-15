@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Coupon;
 use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -23,7 +24,7 @@ class Billing
 
     public static function money(float|string|null $amount): string
     {
-        return Setting::get('currency_symbol').number_format((float) $amount, 2);
+        return ((float) $amount < 0 ? '-' : '').Setting::get('currency_symbol').number_format(abs((float) $amount), 2);
     }
 
     public function nextInvoiceNumber(): string
@@ -35,12 +36,17 @@ class Billing
     }
 
     /** Create a pending service plus its first invoice. */
-    public function placeOrder(User $user, Product $product, string $cycle, ?string $domain): Invoice
+    public function placeOrder(User $user, Product $product, string $cycle, ?string $domain, ?Coupon $coupon = null): Invoice
     {
         $cycles = $product->cycles();
         abort_unless(isset($cycles[$cycle]), 422, 'Invalid billing cycle');
 
-        return DB::transaction(function () use ($user, $product, $cycle, $domain, $cycles) {
+        $invoice = DB::transaction(function () use ($user, $product, $cycle, $domain, $cycles, $coupon) {
+            // Re-read under a lock so two orders cannot both take a coupon's last use.
+            $coupon = $coupon ? Coupon::lockForUpdate()->find($coupon->id) : null;
+            if ($coupon && ! $coupon->isUsableFor('hosting')) {
+                $coupon = null;
+            }
             $today = Carbon::today();
             $service = Service::create([
                 'user_id' => $user->id,
@@ -50,6 +56,7 @@ class Billing
                 'price' => $cycles[$cycle],
                 'status' => 'pending',
                 'next_due_date' => $today,
+                'coupon_id' => $coupon?->recurring ? $coupon->id : null,
             ]);
 
             $items = [[
@@ -59,12 +66,30 @@ class Billing
                 'period_start' => $today,
                 'period_end' => $service->addCycle($today),
             ]];
+            if ($coupon && ($line = $coupon->invoiceItem((float) $cycles[$cycle]))) {
+                $items[] = $line;
+                $coupon->increment('uses');
+            }
             if ((float) $product->setup_fee > 0) {
                 $items[] = ['service_id' => null, 'description' => $product->name.' - Setup Fee', 'amount' => $product->setup_fee];
             }
 
             return $this->createInvoice($user, $items, $today);
         });
+
+        return $this->settleIfFree($invoice);
+    }
+
+    /**
+     * A fully discounted invoice has nothing to pay, so it is marked paid straight away.
+     */
+    public function settleIfFree(Invoice $invoice): Invoice
+    {
+        if ($invoice->status === 'unpaid' && (float) $invoice->total <= 0) {
+            $this->markInvoicePaid($invoice);
+        }
+
+        return $invoice->fresh();
     }
 
     /**
@@ -72,13 +97,18 @@ class Billing
      *
      * @param  list<string>|null  $nameservers
      */
-    public function orderDomain(User $user, string $domainName, int $years, ?array $nameservers = null): Invoice
+    public function orderDomain(User $user, string $domainName, int $years, ?array $nameservers = null, ?Coupon $coupon = null): Invoice
     {
         $domainName = strtolower(trim($domainName));
         $price = TldPrice::forDomain($domainName);
         abort_unless($price, 422, 'This domain extension is not available.');
 
-        return DB::transaction(function () use ($user, $domainName, $years, $nameservers, $price) {
+        $invoice = DB::transaction(function () use ($user, $domainName, $years, $nameservers, $price, $coupon) {
+            // Re-read under a lock so two orders cannot both take a coupon's last use.
+            $coupon = $coupon ? Coupon::lockForUpdate()->find($coupon->id) : null;
+            if ($coupon && ! $coupon->isUsableFor('domain')) {
+                $coupon = null;
+            }
             $domain = Domain::create([
                 'user_id' => $user->id,
                 'domain' => $domainName,
@@ -87,16 +117,25 @@ class Billing
                 'recurring_amount' => $price->renew_price,
                 'auto_register' => $price->auto_register,
                 'nameservers' => $nameservers ?: null,
+                'coupon_id' => $coupon?->recurring ? $coupon->id : null,
             ]);
-
-            return $this->createInvoice($user, [[
+            $amount = round((float) $price->register_price * $years, 2);
+            $items = [[
                 'domain_id' => $domain->id,
                 'domain_action' => 'register',
                 'domain_years' => $years,
                 'description' => "Domain Registration - {$domainName} ({$years} year".($years > 1 ? 's' : '').')',
-                'amount' => round((float) $price->register_price * $years, 2),
-            ]], Carbon::today());
+                'amount' => $amount,
+            ]];
+            if ($coupon && ($line = $coupon->invoiceItem($amount))) {
+                $items[] = $line;
+                $coupon->increment('uses');
+            }
+
+            return $this->createInvoice($user, $items, Carbon::today());
         });
+
+        return $this->settleIfFree($invoice);
     }
 
     /** @param array<int, array<string, mixed>> $items */
@@ -245,7 +284,7 @@ class Billing
 
         // 1. Renewal invoices
         $horizon = $today->copy()->addDays((int) Setting::get('invoice_days_before_due'));
-        $services = Service::with(['product', 'user'])
+        $services = Service::with(['product', 'user', 'coupon'])
             ->whereIn('status', ['active', 'suspended'])
             ->whereDate('next_due_date', '<=', $horizon)
             ->get();
@@ -257,19 +296,23 @@ class Billing
                 continue;
             }
             $end = $service->addCycle($start);
-            $this->createInvoice($service->user, [[
+            $items = [[
                 'service_id' => $service->id,
                 'description' => $service->label().' - Renewal ('.$start->format('d/m/Y').' - '.$end->format('d/m/Y').')',
                 'amount' => $service->price,
                 'period_start' => $start,
                 'period_end' => $end,
-            ]], $start->copy());
+            ]];
+            if ($service->coupon?->active && ($line = $service->coupon->invoiceItem((float) $service->price))) {
+                $items[] = $line;
+            }
+            $this->settleIfFree($this->createInvoice($service->user, $items, $start->copy()));
             $stats['invoices']++;
         }
 
         // 1b. Domain renewal invoices and expiry
         $domainHorizon = $today->copy()->addDays((int) config('registrar.renew_days_before'));
-        $dueDomains = Domain::with('user')->whereIn('status', ['active', 'expired'])->where('auto_renew', true)
+        $dueDomains = Domain::with('user', 'coupon')->whereIn('status', ['active', 'expired'])->where('auto_renew', true)
             ->whereNotNull('expiry_date')->whereDate('expiry_date', '<=', $domainHorizon)
             ->whereDate('expiry_date', '>=', $today->copy()->subDays(30))->get();
         foreach ($dueDomains as $domain) {
@@ -280,7 +323,7 @@ class Billing
             }
             $price = TldPrice::forDomain($domain->domain);
             $amount = $price ? (float) $price->renew_price : (float) $domain->recurring_amount;
-            $this->createInvoice($domain->user, [[
+            $items = [[
                 'domain_id' => $domain->id,
                 'domain_action' => 'renew',
                 'domain_years' => 1,
@@ -288,7 +331,11 @@ class Billing
                 'period_end' => $domain->expiry_date->copy()->addYear(),
                 'description' => "Domain Renewal - {$domain->domain} (1 year, expires {$domain->expiry_date->format('d/m/Y')})",
                 'amount' => $amount,
-            ]], $domain->expiry_date->copy());
+            ]];
+            if ($domain->coupon?->active && ($line = $domain->coupon->invoiceItem($amount))) {
+                $items[] = $line;
+            }
+            $this->settleIfFree($this->createInvoice($domain->user, $items, $domain->expiry_date->copy()));
             $stats['invoices']++;
         }
         Domain::where('status', 'active')->whereDate('expiry_date', '<', $today)->update(['status' => 'expired']);

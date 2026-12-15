@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\AuthController;
@@ -81,6 +82,12 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::post('/tlds', [AD::class, 'tldSave'])->name('tlds.store');
     Route::post('/tlds/{tld}', [AD::class, 'tldSave'])->name('tlds.update');
     Route::post('/tlds/{tld}/delete', [AD::class, 'tldDelete'])->name('tlds.delete');
+    Route::get('/coupons', [CP::class, 'index'])->name('coupons');
+    Route::get('/coupons/new', [CP::class, 'form'])->name('coupons.create');
+    Route::post('/coupons', [CP::class, 'save'])->name('coupons.store');
+    Route::get('/coupons/{coupon}/edit', [CP::class, 'form'])->name('coupons.edit');
+    Route::post('/coupons/{coupon}', [CP::class, 'save'])->name('coupons.update');
+    Route::post('/coupons/{coupon}/delete', [CP::class, 'delete'])->name('coupons.delete');
     Route::get('/servers', [S::class, 'index'])->name('servers');
     Route::get('/servers/new', [S::class, 'form'])->name('servers.create');
     Route::post('/servers', [S::class, 'save'])->name('servers.store');

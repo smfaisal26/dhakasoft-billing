@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 class Domain extends Model
 {
-    protected $fillable = ['user_id', 'domain', 'status', 'years', 'recurring_amount', 'registration_date', 'expiry_date', 'auto_renew', 'auto_register', 'nameservers', 'registrar', 'registrar_order_id'];
+    protected $fillable = ['user_id', 'domain', 'status', 'years', 'recurring_amount', 'registration_date', 'expiry_date', 'auto_renew', 'auto_register', 'nameservers', 'registrar', 'registrar_order_id', 'coupon_id'];
 
     protected function casts(): array
     {
@@ -22,6 +22,11 @@ class Domain extends Model
             'registrar_auto_renew' => 'boolean',
             'nameservers' => 'array',
         ];
+    }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     public function user(): BelongsTo

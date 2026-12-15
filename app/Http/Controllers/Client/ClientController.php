@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
@@ -28,7 +29,7 @@ class ClientController extends Controller
     {
         abort_unless($product->active, 404);
 
-        return view('client.order', compact('product'));
+        return view('client.order', ['product' => $product, 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
     public function placeOrder(Request $request, Product $product, Billing $billing)
@@ -41,11 +42,18 @@ class ClientController extends Controller
             'billing_cycle' => ['required', Rule::in(array_keys($product->cycles()))],
             'domain' => [$product->requires_domain ? 'required' : 'nullable', 'nullable', 'string', 'max:190', 'regex:/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i'],
         ]);
+        $coupon = null;
+        if ($request->filled('coupon')) {
+            $coupon = Coupon::findUsable($request->input('coupon'), 'hosting');
+            if (! $coupon) {
+                return back()->withInput()->withErrors(['coupon' => 'কুপন কোডটা সঠিক নয় বা মেয়াদ শেষ।']);
+            }
+        }
         $domain = isset($data['domain']) ? rtrim($data['domain'], '/') : null;
         if ($domain && $product->module === 'cpanel' && Service::where('domain', $domain)->whereIn('status', ['pending', 'active', 'suspended'])->exists()) {
             return back()->withInput()->withErrors(['domain' => 'এই ডোমেইনে আগে থেকেই একটা হোস্টিং আছে।']);
         }
-        $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], $domain);
+        $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], $domain, $coupon);
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', 'অর্ডার হয়েছে। পেমেন্ট করলেই সার্ভিস চালু হবে।');
     }

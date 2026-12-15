@@ -19,7 +19,10 @@
     @endif
 
     @if($results)
-    <div class="bg-white rounded-xl shadow mt-8 divide-y">
+    @if($hasCoupons)
+        <div class="mt-6 flex items-center gap-2 text-sm"><label for="coupon-code" class="text-slate-600">কুপন কোড (থাকলে):</label><input id="coupon-code" class="border rounded-lg px-3 py-1.5 uppercase" oninput="document.querySelectorAll('.coupon-field').forEach(f => f.value = this.value)"></div>
+    @endif
+    <div class="bg-white rounded-xl shadow mt-4 divide-y">
         @foreach($results as $r)
             <div class="flex flex-wrap items-center gap-3 p-4">
                 <div class="flex-1 font-semibold text-lg">{{ $r['domain'] }}</div>
@@ -29,7 +32,7 @@
                     @if($r['available'] === true)<span class="text-emerald-600 text-sm">✓ পাওয়া যাচ্ছে</span>@endif
                     <span class="font-semibold">{{ $m($r['price']->register_price) }}/বছর</span>
                     <form method="POST" action="{{ route('client.domains.order') }}" class="flex gap-2">@csrf
-                        <input type="hidden" name="domain" value="{{ $r['domain'] }}">
+                        <input type="hidden" name="domain" value="{{ $r['domain'] }}"><input type="hidden" name="coupon" class="coupon-field">
                         <select name="years" class="border rounded-lg px-2 py-1.5 text-sm">@for($y = 1; $y <= 5; $y++)<option value="{{ $y }}">{{ $y }} বছর</option>@endfor</select>
                         <button class="bg-emerald-600 text-white rounded-lg px-4 py-1.5 text-sm font-semibold">অর্ডার</button>
                     </form>
