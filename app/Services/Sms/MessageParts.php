@@ -33,4 +33,16 @@ class MessageParts
 
         return $length <= 160 ? 1 : (int) ceil($length / 153);
     }
+
+    /** Whether the text needs the Unicode format, as Bangla does. */
+    public static function isUnicode(string $text): bool
+    {
+        foreach (mb_str_split($text) as $char) {
+            if (mb_strpos(self::GSM.self::GSM_EXTENDED, $char) === false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

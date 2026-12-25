@@ -50,13 +50,15 @@ class SmsController extends Controller
     public function compose(Request $request): View
     {
         $user = $request->user();
+        $gateway = SmsGateway::default();
 
         return view('client.sms.compose', [
             'user' => $user,
             'groups' => SmsGroup::where('user_id', $user->id)->withCount('contacts')->orderBy('name')->get(),
             'templates' => SmsTemplate::where('user_id', $user->id)->orderBy('name')->get(),
-            'senders' => SmsSenderId::where('user_id', $user->id)->where('status', 'approved')->pluck('sender'),
-            'defaultMasking' => SmsRates::isMasking(SmsGateway::default()?->default_sender),
+            'senders' => SmsSenderId::where('user_id', $user->id)->where('status', 'approved')->pluck('sender')
+                ->merge(array_diff($gateway?->senderIdsFor($user) ?? [], [$gateway?->default_sender]))->unique(),
+            'defaultMasking' => SmsRates::isMasking($gateway?->default_sender),
             'token' => (string) Str::uuid(),
         ]);
     }
