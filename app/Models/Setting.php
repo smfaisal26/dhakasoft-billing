@@ -37,6 +37,15 @@ class Setting extends Model
         'rocket_manual_type' => 'personal',
         'bank_details' => '',
         'manual_payment_instructions' => 'টাকা পাঠানোর পর Transaction ID আর যে নম্বর থেকে পাঠিয়েছেন সেটা নিচের ফর্মে দিন। যাচাই হলেই সার্ভিস চালু হবে।',
+        'sms_enabled' => '0',
+        'sms_rate_client' => '',
+        'sms_rate_client_masking' => '',
+        'sms_rate_reseller' => '',
+        'sms_rate_reseller_masking' => '',
+        'sms_min_topup' => '100',
+        'sms_promo_start' => '9',
+        'sms_promo_end' => '21',
+        'sms_blocked_words' => '',
     ];
 
     public static function get(string $key, ?string $default = null): ?string

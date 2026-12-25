@@ -13,6 +13,7 @@ use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Registrars\DomainManager;
+use App\Services\Sms\SmsWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Mail;
 
 class Billing
 {
-    public function __construct(private Provisioner $provisioner, private DomainManager $domains) {}
+    public function __construct(private Provisioner $provisioner, private DomainManager $domains, private SmsWallet $smsWallet) {}
 
     public static function money(float|string|null $amount): string
     {
@@ -138,6 +139,15 @@ class Billing
         return $this->settleIfFree($invoice);
     }
 
+    /** Invoice that adds money to the client's SMS balance when it is paid. */
+    public function orderSmsTopup(User $user, float $amount): Invoice
+    {
+        $open = Invoice::where('user_id', $user->id)->where('status', 'unpaid')->where('total', $amount)
+            ->whereHas('items', fn ($q) => $q->where('sms_topup', true))->first();
+
+        return $open ?? $this->createInvoice($user, [['sms_topup' => true, 'description' => 'Bulk SMS balance', 'amount' => $amount]], Carbon::today());
+    }
+
     /** @param array<int, array<string, mixed>> $items */
     public function createInvoice(User $user, array $items, Carbon $dueDate, ?string $notes = null): Invoice
     {
@@ -217,6 +227,10 @@ class Billing
                     $updates['status'] = 'active';
                 }
                 $service->update($updates);
+            }
+
+            foreach ($invoice->items()->where('sms_topup', true)->get() as $item) {
+                $this->smsWallet->applyTopup($item, $invoice->user, $invoice->number);
             }
 
             return true;

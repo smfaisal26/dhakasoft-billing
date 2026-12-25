@@ -1,0 +1,511 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Invoice;
+use App\Models\Setting;
+use App\Models\SmsBlock;
+use App\Models\SmsCampaign;
+use App\Models\SmsGateway;
+use App\Models\SmsGroup;
+use App\Models\SmsMessage;
+use App\Models\SmsSenderId;
+use App\Models\SmsTransaction;
+use App\Models\User;
+use App\Services\Billing;
+use App\Services\Sms\MessageParts;
+use App\Services\Sms\PhoneNumber;
+use App\Services\Sms\SmsDispatcher;
+use App\Services\Sms\SmsMoney;
+use App\Services\Sms\SmsWallet;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class SmsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ALPHA_SEND = 'https://api.sms.net.bd/sendsms';
+
+    private User $client;
+
+    private SmsGateway $gateway;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        $this->travelTo('2026-12-26 12:00:00');
+        Setting::put(['sms_enabled' => '1', 'company_email' => 'boss@test.com', 'sms_rate_client' => '1', 'sms_rate_client_masking' => '2', 'sms_rate_reseller' => '1', 'sms_rate_reseller_masking' => '2']);
+        $this->client = $this->makeUser('Rahim');
+        $this->gateway = SmsGateway::create(['name' => 'Alpha', 'driver' => 'alpha', 'config' => ['api_key' => 'SECRET'], 'is_default' => true, 'active' => true]);
+    }
+
+    private function makeUser(string $name, int $taka = 0, array $attributes = []): User
+    {
+        $user = User::factory()->create(['name' => $name]);
+        $user->forceFill($attributes)->save();
+        if ($taka) {
+            app(SmsWallet::class)->change($user, SmsMoney::toUnits($taka), 'adjust', 'test');
+        }
+
+        return $user->fresh();
+    }
+
+    private function fund(int $taka): void
+    {
+        app(SmsWallet::class)->change($this->client, SmsMoney::toUnits($taka), 'adjust', 'test');
+    }
+
+    private function send(array $data = []): TestResponse
+    {
+        return $this->actingAs($this->client)->post(route('client.sms.send'), $data + [
+            'token' => (string) Str::uuid(), 'type' => 'transactional', 'numbers' => '01711111111', 'message' => 'Hello',
+        ]);
+    }
+
+    private function assertBalance(float $taka, User $user): void
+    {
+        $this->assertSame(SmsMoney::toUnits($taka), $user->fresh()->sms_balance);
+    }
+
+    private function fakeAlpha(array $answer = ['error' => 0, 'msg' => 'ok', 'data' => ['request_id' => 77]]): void
+    {
+        Http::fake([self::ALPHA_SEND => Http::response($answer)]);
+    }
+
+    /** @return string of $count different numbers */
+    private function numbers(int $count): string
+    {
+        return implode("\n", array_map(fn (int $i) => '0171'.str_pad((string) $i, 7, '0', STR_PAD_LEFT), range(1, $count)));
+    }
+
+    #[DataProvider('phoneNumbers')]
+    public function test_phone_numbers_are_normalized(string $raw, ?string $expected): void
+    {
+        $this->assertSame($expected, PhoneNumber::normalize($raw));
+    }
+
+    public static function phoneNumbers(): array
+    {
+        return [
+            'local' => ['01712-345678', '8801712345678'],
+            'international' => ['+880 1712 345678', '8801712345678'],
+            'excel dropped the zero' => ['1712345678', '8801712345678'],
+            'bangla digits' => ['০১৭১২৩৪৫৬৭৮', '8801712345678'],
+            'too short' => ['0171234567', null],
+            'not a mobile' => ['01212345678', null],
+        ];
+    }
+
+    #[DataProvider('messageLengths')]
+    public function test_message_parts(string $text, int $parts): void
+    {
+        $this->assertSame($parts, MessageParts::count($text));
+    }
+
+    public static function messageLengths(): array
+    {
+        return [
+            'english one' => [str_repeat('a', 160), 1],
+            'english two' => [str_repeat('a', 161), 2],
+            'english three' => [str_repeat('a', 307), 3],
+            'bracket counts double' => [str_repeat('a', 159).'[', 2],
+            'bangla one' => [str_repeat('ক', 70), 1],
+            'bangla two' => [str_repeat('ক', 71), 2],
+            'emoji counts double' => [str_repeat('ক', 69).'😀', 2],
+        ];
+    }
+
+    public function test_paid_topup_invoice_adds_money_once(): void
+    {
+        $this->actingAs($this->client)->post(route('client.sms.topup.store'), ['amount' => 50])->assertSessionHasErrors('amount');
+        $this->actingAs($this->client)->post(route('client.sms.topup.store'), ['amount' => 500])->assertRedirect();
+        $this->actingAs($this->client)->post(route('client.sms.topup.store'), ['amount' => 500]);
+        $invoice = Invoice::sole();
+        $this->assertSame(0, $this->client->fresh()->sms_balance);
+
+        app(Billing::class)->markInvoicePaid($invoice);
+        app(Billing::class)->markInvoicePaid($invoice);
+
+        $this->assertBalance(500, $this->client);
+    }
+
+    public function test_admin_adds_and_takes_money(): void
+    {
+        $change = fn (string $amount, string $direction) => $this->actingAs($this->admin())->post(route('admin.sms.customers.balance', $this->client), ['amount' => $amount, 'direction' => $direction]);
+
+        $change('100.50', 'add')->assertSessionHas('ok');
+        $change('0.50', 'take')->assertSessionHas('ok');
+        $change('101', 'take')->assertSessionHas('err');
+
+        $this->assertBalance(100, $this->client);
+    }
+
+    public function test_cost_follows_the_rate_length_and_own_rate(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        Setting::put(['sms_rate_client' => '0.375']);
+
+        $this->send(['message' => str_repeat('ক', 71)]);
+        $this->assertBalance(9.25, $this->client);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'sms_active' => 1, 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
+        $this->client->refresh();
+        $this->send();
+        $this->assertBalance(9, $this->client);
+    }
+
+    public function test_nothing_is_sent_before_a_rate_is_set(): void
+    {
+        $this->fund(10);
+        Setting::put(['sms_rate_client' => null]);
+
+        $this->send()->assertSessionHas('err');
+
+        $this->assertSame(0, SmsCampaign::count());
+        $this->assertBalance(10, $this->client);
+    }
+
+    public function test_reseller_earns_the_difference_only_on_used_sms(): void
+    {
+        Http::fake([self::ALPHA_SEND => fn (Request $r) => Http::response($r['to'] === '8801711111111' ? ['error' => 0, 'data' => ['request_id' => 1]] : ['error' => 416, 'msg' => 'bad'])]);
+        $reseller = $this->makeUser('Seller', 100, ['sms_role' => 'reseller', 'sms_rate' => SmsMoney::toUnits(0.6)]);
+        $this->client->forceFill(['sms_parent_id' => $reseller->id, 'sms_rate' => SmsMoney::toUnits(0.9)])->save();
+        $this->fund(10);
+
+        $this->send(['numbers' => '01711111111,01811111111']);
+
+        $this->assertBalance(9.1, $this->client);
+        $this->assertBalance(100.3, $reseller);
+
+        $reseller->forceFill(['sms_rate' => SmsMoney::toUnits(2)])->save(); // now above the client's own rate
+        $this->client->refresh();
+        $this->send();
+        $this->assertBalance(7.1, $this->client);
+        $this->assertBalance(100.3, $reseller);
+    }
+
+    public function test_small_send_goes_out_at_once_with_names_and_charges_the_balance(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+
+        $this->send(['numbers' => "01711111111, Karim\n+8801811111111\n01711111111\n0123", 'message' => 'Hi {name}'])->assertRedirect()->assertSessionHasNoErrors();
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $r) => $r['to'] === '8801711111111' && $r['msg'] === 'Hi Karim');
+        Http::assertSent(fn (Request $r) => $r['to'] === '8801811111111' && $r['msg'] === 'Hi');
+        $this->assertBalance(8, $this->client);
+        $this->assertSame('completed', SmsCampaign::sole()->status);
+        $this->assertSame(['sent'], SmsMessage::distinct()->pluck('status')->all());
+    }
+
+    public function test_send_is_refused_without_enough_balance(): void
+    {
+        $this->fund(1);
+
+        $this->send(['numbers' => '01711111111,01811111111'])->assertSessionHas('err');
+
+        $this->assertBalance(1, $this->client);
+        $this->assertSame(0, SmsCampaign::count());
+    }
+
+    public function test_double_submit_sends_once(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        $token = (string) Str::uuid();
+
+        $this->send(['token' => $token]);
+        $this->send(['token' => $token]);
+
+        Http::assertSentCount(1);
+        $this->assertBalance(9, $this->client);
+    }
+
+    public function test_rejected_message_is_refunded(): void
+    {
+        $this->fakeAlpha(['error' => 416, 'msg' => 'No valid number found']);
+        $this->fund(5);
+
+        $this->send();
+
+        $this->assertSame('failed', SmsMessage::sole()->status);
+        $this->assertBalance(5, $this->client);
+    }
+
+    public function test_message_without_an_answer_is_neither_resent_nor_refunded(): void
+    {
+        $attempts = 0;
+        Http::fake([self::ALPHA_SEND => function () use (&$attempts) {
+            $attempts++;
+
+            return Http::failedConnection('cURL error 28: Operation timed out');
+        }]);
+        $this->fund(5);
+
+        $this->send();
+        app(SmsDispatcher::class)->run(2);
+
+        $this->assertSame(1, $attempts);
+        $this->assertSame('unknown', SmsMessage::sole()->status);
+        $this->assertBalance(4, $this->client);
+    }
+
+    public function test_empty_gateway_account_pauses_sending_and_keeps_the_queue(): void
+    {
+        Http::fake([self::ALPHA_SEND => Http::sequence()->push(['error' => 417, 'msg' => 'Insufficient balance'])->push(['error' => 0, 'data' => ['request_id' => 1]])]);
+        $this->fund(5);
+
+        $this->send();
+        $this->assertSame('queued', SmsMessage::sole()->status);
+        $this->assertNotNull($this->gateway->fresh()->paused_reason);
+        app(SmsDispatcher::class)->run(2);
+        Http::assertSentCount(1);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.resume', $this->gateway));
+        $this->artisan('sms:send')->assertSuccessful();
+
+        $this->assertSame('sent', SmsMessage::sole()->status);
+        $this->assertBalance(4, $this->client);
+    }
+
+    public function test_large_campaign_is_sent_by_cron(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(100);
+
+        $this->send(['numbers' => $this->numbers(45)]);
+        Http::assertNothingSent();
+        $this->artisan('sms:send')->assertSuccessful();
+
+        Http::assertSentCount(45);
+        $this->assertSame('completed', SmsCampaign::sole()->status);
+    }
+
+    public function test_scheduled_campaign_waits_and_can_be_cancelled_with_refund(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        $this->send(['scheduled_at' => '2026-12-26 15:00', 'name' => 'Later']);
+        $this->send(['scheduled_at' => '2026-12-26 15:00', 'name' => 'Never']);
+
+        $this->artisan('sms:send');
+        Http::assertNothingSent();
+        $this->actingAs($this->client)->post(route('client.sms.campaigns.cancel', SmsCampaign::firstWhere('name', 'Never')))->assertSessionHas('ok');
+        $this->assertBalance(9, $this->client);
+
+        $this->travelTo('2026-12-26 15:01:00');
+        $this->artisan('sms:send');
+        Http::assertSentCount(1);
+        $this->assertSame('completed', SmsCampaign::firstWhere('name', 'Later')->status);
+    }
+
+    public function test_promotional_sms_waits_for_the_allowed_hours(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        $this->travelTo('2026-12-26 22:30:00');
+
+        $this->send(['type' => 'promotional']);
+        $this->artisan('sms:send');
+        Http::assertNothingSent();
+
+        $this->travelTo('2026-12-27 09:00:00');
+        $this->artisan('sms:send');
+        Http::assertSentCount(1);
+    }
+
+    public function test_only_own_approved_sender_ids_work_and_brand_names_cost_more(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        SmsSenderId::create(['user_id' => $this->client->id, 'sender' => 'RAHIM', 'status' => 'pending']);
+        SmsSenderId::create(['user_id' => $this->makeUser('Other')->id, 'sender' => 'OTHER', 'status' => 'approved']);
+
+        $this->send(['sender' => 'RAHIM'])->assertSessionHas('err');
+        $this->send(['sender' => 'OTHER'])->assertSessionHas('err');
+        $this->actingAs($this->admin())->post(route('admin.sms.senders.update', SmsSenderId::firstWhere('sender', 'RAHIM')), ['status' => 'approved'])->assertSessionHas('ok');
+        $this->send(['sender' => 'RAHIM'])->assertSessionHas('ok');
+
+        Http::assertSent(fn (Request $r) => $r['sender_id'] === 'RAHIM');
+        $this->assertBalance(8, $this->client);
+    }
+
+    public function test_blocked_numbers_and_words_are_refused(): void
+    {
+        $this->fund(10);
+        Setting::put(['sms_blocked_words' => 'casino, জুয়া']);
+        SmsBlock::create(['user_id' => null, 'phone' => '8801711111111']);
+        SmsBlock::create(['user_id' => $this->client->id, 'phone' => '8801811111111']);
+
+        $this->send(['numbers' => '01711111111,01811111111'])->assertSessionHas('err');
+        $this->send(['numbers' => '01911111111', 'message' => 'Best CASINO'])->assertSessionHas('err');
+
+        $this->assertSame(0, SmsCampaign::count());
+    }
+
+    public function test_group_import_and_send_to_group(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(10);
+        $this->actingAs($this->client)->post(route('client.sms.groups.store'), ['name' => 'VIP']);
+        $group = SmsGroup::sole();
+        $csv = UploadedFile::fake()->createWithContent('list.csv', "\xEF\xBB\xBFname,phone\nKarim,1711111111\nSalma,01811111111\n");
+
+        $this->actingAs($this->client)->post(route('client.sms.groups.import', $group), ['file' => $csv])->assertSessionHas('ok');
+        $this->actingAs($this->client)->post(route('client.sms.groups.import', $group), ['numbers' => '01711111111']);
+        $this->send(['numbers' => '', 'groups' => [$group->id], 'message' => 'Dear {name}'])->assertSessionHasNoErrors();
+
+        $this->assertEqualsCanonicalizing(['Dear Karim', 'Dear Salma'], SmsMessage::pluck('body')->all());
+    }
+
+    public function test_reseller_moves_money_to_and_from_own_clients_only(): void
+    {
+        $reseller = $this->makeUser('Seller', 100, ['sms_role' => 'reseller']);
+        $this->actingAs($reseller)->post(route('client.sms.reseller.store'), ['name' => 'Shop', 'email' => 'shop@test.com', 'phone' => '01711111111', 'password' => 'password123', 'sms_rate' => '0.5'])->assertSessionHasErrors('sms_rate');
+        $this->actingAs($reseller)->post(route('client.sms.reseller.store'), ['name' => 'Shop', 'email' => 'shop@test.com', 'phone' => '01711111111', 'password' => 'password123', 'sms_rate' => '1.5'])->assertSessionHasNoErrors();
+        $shop = User::firstWhere('email', 'shop@test.com');
+
+        $transfer = fn (User $to, int $amount, string $direction) => $this->actingAs($reseller->fresh())->post(route('client.sms.reseller.transfer', $to), ['amount' => $amount, 'direction' => $direction]);
+        $transfer($shop, 60, 'give')->assertSessionHas('ok');
+        $transfer($shop, 50, 'give')->assertSessionHas('err');
+        $transfer($shop, 61, 'take')->assertSessionHas('err');
+        $transfer($shop, 10, 'take')->assertSessionHas('ok');
+        $transfer($this->client, 1, 'give')->assertNotFound();
+
+        $this->assertBalance(50, $reseller);
+        $this->assertBalance(50, $shop);
+        $this->assertSame(SmsMoney::toUnits(100), (int) SmsTransaction::sum('amount'));
+        $this->actingAs($shop)->get(route('client.sms.reseller'))->assertNotFound();
+        $this->actingAs($reseller->fresh())->get(route('client.sms.reseller.show', $shop))->assertOk();
+    }
+
+    public function test_client_stops_when_their_reseller_is_disabled(): void
+    {
+        $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller', 'sms_active' => false]);
+        $this->fund(5);
+        $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
+
+        $this->send()->assertSessionHas('err');
+
+        $this->assertSame(0, SmsCampaign::count());
+    }
+
+    public function test_clients_cannot_open_each_others_records(): void
+    {
+        $this->fund(5);
+        $this->send(['scheduled_at' => '2026-12-26 15:00']);
+        $campaign = SmsCampaign::sole();
+        $group = SmsGroup::create(['user_id' => $this->client->id, 'name' => 'Mine']);
+        $other = $this->makeUser('Other', 5);
+
+        $this->actingAs($other)->get(route('client.sms.campaigns.show', $campaign))->assertNotFound();
+        $this->actingAs($other)->get(route('client.sms.campaigns.export', $campaign))->assertNotFound();
+        $this->actingAs($other)->post(route('client.sms.campaigns.cancel', $campaign))->assertNotFound();
+        $this->actingAs($other)->get(route('client.sms.groups.show', $group))->assertNotFound();
+        $this->actingAs($other)->post(route('client.sms.send'), ['token' => (string) Str::uuid(), 'type' => 'transactional', 'groups' => [$group->id], 'message' => 'x'])->assertSessionHasErrors('groups.0');
+        $this->actingAs($other)->get(route('admin.sms.index'))->assertForbidden();
+    }
+
+    public function test_api_sends_reports_and_checks_the_key(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(5);
+        $key = $this->actingAs($this->client)->post(route('client.sms.api.key'))->getSession()->get('new_key');
+        auth()->logout();
+
+        $this->postJson(route('api.sms.send'), ['to' => '01711111111', 'message' => 'x'])->assertUnauthorized();
+        $this->postJson(route('api.sms.send').'?api_key='.$key, ['to' => '01711111111', 'message' => 'x'])->assertUnauthorized();
+        $id = $this->withToken($key)->postJson(route('api.sms.send'), ['to' => ['01711111111', '01811111111'], 'message' => 'OTP 1234'])
+            ->assertOk()->assertJson(['success' => true, 'recipients' => 2, 'cost' => 2, 'balance' => 3])->json('id');
+        $this->withToken($key)->getJson(route('api.sms.report', $id))->assertOk()->assertJsonPath('messages.0.status', 'sent');
+        $this->withToken($key)->postJson(route('api.sms.send'), ['to' => 'abc', 'message' => 'x'])->assertUnprocessable();
+
+        Setting::put(['sms_enabled' => '0']);
+        $this->withToken($key)->getJson(route('api.sms.balance'))->assertForbidden();
+    }
+
+    public function test_menu_is_hidden_from_clients_until_enabled(): void
+    {
+        Setting::put(['sms_enabled' => '0']);
+
+        $this->actingAs($this->client)->get(route('client.sms.index'))->assertNotFound();
+        $this->actingAs($this->client)->get(route('client.dashboard'))->assertOk()->assertDontSee('BULK SMS');
+        $this->actingAs($this->admin())->get(route('client.sms.index'))->assertOk();
+    }
+
+    public function test_admin_sets_up_any_http_api_and_sends_through_it(): void
+    {
+        Http::fake(['https://sms.example.com/*' => Http::sequence()->push(['status' => 'success'])->push(['status' => 'error', 'key' => 'MYKEY'])]);
+        $this->fund(5);
+        $form = ['name' => 'My API', 'driver' => 'custom', 'api_key' => 'MYKEY', 'url' => 'https://sms.example.com/send', 'method' => 'JSON', 'params' => "token={api_key}\nto={to_local}\ntext={message}", 'success_text' => '"status": "success"', 'active' => 1, 'is_default' => 1];
+
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.store'), ['params' => 'to={to}'] + $form)->assertSessionHasErrors('params');
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.store'), $form)->assertSessionHasNoErrors();
+        $gateway = SmsGateway::firstWhere('name', 'My API');
+        $this->assertFalse($this->gateway->fresh()->is_default);
+        $this->actingAs($this->admin())->get(route('admin.sms.gateways.edit', $gateway))->assertOk()->assertDontSee('MYKEY');
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $gateway), ['api_key' => ''] + $form)->assertSessionHasNoErrors();
+
+        $this->send(['message' => 'বাংলা']);
+        $this->send();
+
+        Http::assertSent(fn (Request $r) => $r->isJson() && $r->data() === ['token' => 'MYKEY', 'to' => '01711111111', 'text' => 'বাংলা']);
+        $this->assertSame(['sent', 'failed'], SmsMessage::orderBy('id')->pluck('status')->all());
+        $this->assertStringNotContainsString('MYKEY', SmsMessage::latest('id')->first()->error);
+    }
+
+    public function test_bulksmsbd_answers_are_understood(): void
+    {
+        Http::fake(['https://bulksmsbd.net/api/smsapi' => Http::sequence()->push(['response_code' => 202, 'message_id' => 9])->push(['response_code' => 1001, 'error_message' => 'Invalid Number'])->push(['response_code' => 1007])]);
+        $driver = (new SmsGateway(['driver' => 'bulksmsbd', 'config' => ['api_key' => 'K']]))->driver();
+
+        $statuses = array_map(fn () => $driver->send([['phone' => '8801711111111', 'body' => 'x']], '8809617000000')[0]->status, range(1, 3));
+
+        $this->assertSame(['sent', 'failed', 'halt'], $statuses);
+        Http::assertSent(fn (Request $r) => $r['number'] === '8801711111111' && $r['senderid'] === '8809617000000');
+    }
+
+    public function test_demoted_reseller_releases_clients(): void
+    {
+        $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller']);
+        $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $reseller), ['sms_role' => 'client', 'sms_active' => 1])->assertSessionHas('ok');
+
+        $this->assertNull($this->client->fresh()->sms_parent_id);
+    }
+
+    public function test_every_sms_page_opens(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(5);
+        $this->send();
+        $campaign = SmsCampaign::sole();
+        $admin = $this->admin();
+        foreach (['index', 'compose', 'campaigns', 'groups', 'templates', 'senders', 'topup', 'api'] as $page) {
+            $this->actingAs($this->client)->get(route("client.sms.{$page}"))->assertOk();
+        }
+        $this->actingAs($this->client)->get(route('client.sms.campaigns.show', $campaign))->assertOk();
+        $this->assertStringContainsString('8801711111111', $this->actingAs($this->client)->get(route('client.sms.campaigns.export', $campaign))->streamedContent());
+        foreach (['index', 'campaigns', 'customers', 'senders', 'gateways', 'gateways.create', 'blocks', 'settings'] as $page) {
+            $this->actingAs($admin)->get(route("admin.sms.{$page}"))->assertOk();
+        }
+        $this->actingAs($admin)->get(route('admin.sms.campaigns.show', $campaign))->assertOk();
+        $this->actingAs($admin)->get(route('admin.sms.customers.show', $this->client))->assertOk();
+    }
+
+    private function admin(): User
+    {
+        return User::firstWhere('role', 'admin') ?? User::factory()->create(['role' => 'admin']);
+    }
+}

@@ -1,0 +1,3 @@
+@foreach(['sms_rate' => ['প্রতি SMS (টাকা)', false], 'sms_masking_rate' => ['ব্র্যান্ড নামে প্রতি SMS (টাকা)', true]] as $field => [$label, $masking])
+    <div class="flex-1 min-w-[180px]"><label for="{{ $field }}" class="block text-sm mb-1">{{ $label }}</label><input id="{{ $field }}" type="number" name="{{ $field }}" step="0.0001" min="0" value="{{ old($field, isset($client) && $client->$field ? \App\Services\Sms\SmsMoney::toTaka($client->$field) : '') }}" @required(! $masking) class="w-full border rounded-lg px-3 py-2"><div class="text-xs text-slate-500 mt-1">আপনার রেট: {{ \App\Services\Sms\SmsRates::label($user, $masking) }}</div></div>
+@endforeach
