@@ -157,10 +157,14 @@ class SmsTest extends TestCase
         $this->send(['message' => str_repeat('ক', 71)]);
         $this->assertBalance(9.25, $this->client);
 
-        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'sms_active' => 1, 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'own', 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
         $this->client->refresh();
         $this->send();
         $this->assertBalance(9, $this->client);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'own', 'sms_rate' => ''])->assertSessionHasErrors('sms_rate');
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'default', 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
+        $this->assertNull($this->client->fresh()->sms_rate);
     }
 
     public function test_nothing_is_sent_before_a_rate_is_set(): void
@@ -443,18 +447,104 @@ class SmsTest extends TestCase
         $this->actingAs($this->admin())->get(route('client.sms.index'))->assertOk();
     }
 
-    public function test_admin_sets_up_any_http_api_and_sends_through_it(): void
+    public function test_admin_gives_or_hides_the_menu_per_client(): void
+    {
+        $key = 'sms_test_key';
+        $this->client->forceFill(['sms_api_key_hash' => hash('sha256', $key)])->save();
+        $other = $this->makeUser('Other', 0);
+        Setting::put(['sms_enabled' => '0']);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.menu', $this->client), ['menu' => 'on'])->assertSessionHas('ok');
+        $this->actingAs($this->client->fresh())->get(route('client.sms.index'))->assertOk();
+        $this->actingAs($other)->get(route('client.sms.index'))->assertNotFound();
+
+        Setting::put(['sms_enabled' => '1']);
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.menu', $this->client), ['menu' => 'off'])->assertSessionHas('ok');
+        $this->actingAs($this->client->fresh())->get(route('client.dashboard'))->assertOk()->assertDontSee(route('client.sms.index'));
+        $this->actingAs($this->client->fresh())->get(route('client.sms.index'))->assertNotFound();
+        $this->withToken($key)->getJson(route('api.sms.balance'))->assertForbidden();
+        $this->actingAs($other)->get(route('client.sms.index'))->assertOk();
+    }
+
+    public function test_clients_of_a_reseller_follow_the_resellers_menu(): void
+    {
+        Setting::put(['sms_enabled' => '0']);
+        $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller', 'sms_menu' => true]);
+        $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
+
+        $this->assertTrue($this->client->fresh()->hasSmsMenu());
+    }
+
+    public function test_admin_adds_and_refunds_balance(): void
+    {
+        $url = route('admin.sms.customers.balance', $this->client);
+
+        $this->actingAs($this->admin())->post($url, ['amount' => 500, 'direction' => 'add'])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post($url, ['amount' => 200, 'direction' => 'take'])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post($url, ['amount' => 301, 'direction' => 'take'])->assertSessionHas('err');
+
+        $this->assertBalance(300, $this->client);
+        $this->assertSame(['ব্যালান্স যোগ', 'ব্যালান্স রিফান্ড'], SmsTransaction::orderBy('id')->pluck('description')->all());
+    }
+
+    public function test_admin_sets_up_gateway_with_only_key_senders_and_pasted_url(): void
+    {
+        Http::fake(['https://smsapi.fastsmsbd.com/*' => Http::response(['response' => [['status' => 0, 'id' => 296334, 'msisdn' => '8801711111111']]])]);
+        $this->fund(5);
+        $store = route('admin.sms.gateways.store');
+        $form = ['api_key' => 'MYKEY', 'senders' => "+8809640910920\n8809640910921, DHAKA SOFT", 'url' => 'https://smsapi.fastsmsbd.com/smsapiv3?apikey=(APIKEY)&sender=(Approved Sender ID)&msisdn=(CONTACT NUMBER)&smstext=(Message Content)'];
+
+        $this->actingAs($this->admin())->post($store, ['api_key' => ''] + $form)->assertSessionHasErrors('api_key');
+        $this->actingAs($this->admin())->post($store, ['senders' => ''] + $form)->assertSessionHasErrors('senders');
+        $this->actingAs($this->admin())->post($store, ['url' => 'https://unknown.example.com/send'] + $form)->assertSessionHasErrors('url');
+        $this->actingAs($this->admin())->post($store, $form)->assertRedirect(route('admin.sms.gateways'));
+
+        $gateway = SmsGateway::default();
+        $this->assertSame(['smsapiv3', 'FastSMSBD', '8809640910920'], [$gateway->driver, $gateway->name, $gateway->default_sender]);
+        $this->assertSame(['8809640910920', '8809640910921', 'DHAKA SOFT'], $gateway->senderIds());
+        $this->assertSame('https://smsapi.fastsmsbd.com/smsapiv3', $gateway->config['url']);
+        $this->actingAs($this->admin())->get(route('admin.sms.gateways.edit', $gateway))->assertOk()->assertDontSee('MYKEY');
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $gateway), ['api_key' => '', 'active' => 1, 'is_default' => 1] + $form)->assertSessionHasNoErrors();
+
+        $this->send(['message' => 'বাংলা', 'sender' => '8809640910921']);
+        Http::assertSent(fn (Request $r) => $r->method() === 'GET' && $r->data() === ['apikey' => 'MYKEY', 'sender' => '8809640910921', 'msisdn' => '8801711111111', 'smstext' => 'বাংলা', 'smsformat' => 8]);
+        $this->assertSame(['sent', '296334'], [SmsMessage::sole()->status, SmsMessage::sole()->reference]);
+        $this->actingAs($this->client)->get(route('client.sms.compose'))->assertSee('8809640910921')->assertDontSee('DHAKA SOFT</option>', false);
+        $this->send(['sender' => 'DHAKA SOFT'])->assertSessionHas('err');
+    }
+
+    public function test_changing_the_gateway_company_asks_for_a_new_key(): void
+    {
+        $edit = ['senders' => '8809617000000', 'url' => 'https://bulksmsbd.net/api/smsapi', 'active' => 1, 'is_default' => 1];
+
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $this->gateway), $edit)->assertSessionHasErrors('api_key');
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $this->gateway), ['api_key' => 'NEW'] + $edit)->assertSessionHasNoErrors();
+
+        $this->assertSame(['bulksmsbd', 'NEW'], [$this->gateway->fresh()->driver, $this->gateway->fresh()->config['api_key']]);
+    }
+
+    public function test_smsapiv3_answers_are_understood(): void
+    {
+        $answers = [0 => 'sent', 106 => 'halt', 1000 => 'halt', 102 => 'failed', 105 => 'failed', 3300 => 'unknown', 999 => 'unknown'];
+        $sequence = Http::sequence();
+        foreach (array_keys($answers) as $code) {
+            $sequence->push(['response' => [['status' => $code, 'id' => 1, 'msisdn' => '8801711111111']]]);
+        }
+        Http::fake(['*' => $sequence->push('<html>busy</html>', 200)]);
+        $driver = (new SmsGateway(['driver' => 'smsapiv3', 'config' => ['api_key' => 'K']]))->driver();
+
+        $statuses = array_map(fn () => $driver->send([['phone' => '8801711111111', 'body' => 'Hello']], '8809640910920')[0]->status, range(0, count($answers)));
+
+        $this->assertSame([...array_values($answers), 'unknown'], $statuses);
+        Http::assertSent(fn (Request $r) => ! isset($r['smsformat']));
+    }
+
+    public function test_gateway_set_up_field_by_field_still_sends_and_can_be_saved(): void
     {
         Http::fake(['https://sms.example.com/*' => Http::sequence()->push(['status' => 'success'])->push(['status' => 'error', 'key' => 'MYKEY'])]);
         $this->fund(5);
-        $form = ['name' => 'My API', 'driver' => 'custom', 'api_key' => 'MYKEY', 'url' => 'https://sms.example.com/send', 'method' => 'JSON', 'params' => "token={api_key}\nto={to_local}\ntext={message}", 'success_text' => '"status": "success"', 'active' => 1, 'is_default' => 1];
-
-        $this->actingAs($this->admin())->post(route('admin.sms.gateways.store'), ['params' => 'to={to}'] + $form)->assertSessionHasErrors('params');
-        $this->actingAs($this->admin())->post(route('admin.sms.gateways.store'), $form)->assertSessionHasNoErrors();
-        $gateway = SmsGateway::firstWhere('name', 'My API');
-        $this->assertFalse($this->gateway->fresh()->is_default);
-        $this->actingAs($this->admin())->get(route('admin.sms.gateways.edit', $gateway))->assertOk()->assertDontSee('MYKEY');
-        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $gateway), ['api_key' => ''] + $form)->assertSessionHasNoErrors();
+        $this->gateway->update(['name' => 'My API', 'driver' => 'custom', 'config' => ['api_key' => 'MYKEY', 'url' => 'https://sms.example.com/send', 'method' => 'JSON', 'params' => "token={api_key}\nto={to_local}\ntext={message}", 'success_text' => '"status": "success"']]);
+        $this->actingAs($this->admin())->post(route('admin.sms.gateways.update', $this->gateway), ['senders' => '8809640910920', 'url' => 'https://sms.example.com/send', 'active' => 1, 'is_default' => 1])->assertSessionHasNoErrors();
 
         $this->send(['message' => 'বাংলা']);
         $this->send();
@@ -480,7 +570,7 @@ class SmsTest extends TestCase
         $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller']);
         $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
 
-        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $reseller), ['sms_role' => 'client', 'sms_active' => 1])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $reseller), ['sms_role' => 'client', 'rate_mode' => 'default'])->assertSessionHas('ok');
 
         $this->assertNull($this->client->fresh()->sms_parent_id);
     }

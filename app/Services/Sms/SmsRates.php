@@ -33,6 +33,12 @@ class SmsRates
         return $own ?: (self::default($user->sms_role, $masking) ?: null);
     }
 
+    /** The rate this account gets when it has none of its own. */
+    public static function shared(User $user, bool $masking): string
+    {
+        return self::label((clone $user)->forceFill(['sms_rate' => null, 'sms_masking_rate' => null]), $masking);
+    }
+
     public static function default(string $role, bool $masking): int
     {
         return SmsMoney::toUnits((string) Setting::get("sms_rate_{$role}".($masking ? '_masking' : '')) ?: 0);

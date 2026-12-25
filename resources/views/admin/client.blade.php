@@ -4,7 +4,7 @@
 <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
     <div><h1 class="text-2xl font-bold">{{ $client->name }} @include('partials.status', ['s' => $client->status])</h1>
         <div class="text-sm text-slate-500">{{ $client->company }} &middot; {{ $client->email }} &middot; {{ $client->phone }}</div></div>
-    <div class="flex gap-2"><a href="{{ route('admin.clients.edit', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">এডিট</a><a href="{{ route('admin.invoices.create', ['user' => $client->id]) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">+ ইনভয়েস</a></div>
+    <div class="flex flex-wrap gap-2"><a href="{{ route('admin.sms.customers.show', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">BULK SMS</a><a href="{{ route('admin.clients.edit', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">এডিট</a><a href="{{ route('admin.invoices.create', ['user' => $client->id]) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">+ ইনভয়েস</a></div>
 </div>
 <div class="grid lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6">

@@ -100,35 +100,51 @@ class SmsController extends Controller
 
     public function customerUpdate(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate(['sms_role' => 'required|in:client,reseller', 'sms_rate' => self::RATE_RULE, 'sms_masking_rate' => self::RATE_RULE]);
+        $request->validate([
+            'sms_role' => 'required|in:client,reseller',
+            'rate_mode' => 'required|in:default,own',
+            'sms_rate' => ['exclude_if:rate_mode,default', 'required', ...explode('|', self::RATE_RULE)],
+            'sms_masking_rate' => self::RATE_RULE,
+        ], ['sms_rate.required' => 'আলাদা রেট দিতে চাইলে প্রতি SMS-এর রেট লিখুন।']);
+        $data = ['sms_role' => $request->input('sms_role')];
         foreach (['sms_rate', 'sms_masking_rate'] as $rate) {
-            $data[$rate] = isset($data[$rate]) ? SmsMoney::toUnits($data[$rate]) : null;
+            $data[$rate] = $request->input('rate_mode') === 'own' && $request->filled($rate) ? SmsMoney::toUnits($request->input($rate)) : null;
         }
-        DB::transaction(function () use ($request, $user, $data) {
+        DB::transaction(function () use ($user, $data) {
             if ($user->sms_role === 'reseller' && $data['sms_role'] === 'client') {
                 $user->smsClients()->update(['sms_parent_id' => null]); // they become direct clients
             }
-            $user->forceFill($data + ['sms_active' => $request->boolean('sms_active')]);
+            $user->forceFill($data);
             if ($data['sms_role'] === 'reseller') {
                 $user->forceFill(['sms_parent_id' => null]); // a reseller cannot sit under another reseller
             }
             $user->save();
         });
 
-        return back()->with('ok', 'অ্যাকাউন্ট আপডেট হয়েছে।');
+        return back()->with('ok', 'রেট সেভ হয়েছে।');
+    }
+
+    /** Give or hide BULK SMS for one account, or let it follow the general setting. */
+    public function customerMenu(Request $request, User $user): RedirectResponse
+    {
+        $menu = $request->validate(['menu' => 'required|in:default,on,off'])['menu'];
+        $user->forceFill(['sms_menu' => $menu === 'default' ? null : $menu === 'on'] + ($menu === 'on' ? ['sms_active' => true] : []))->save();
+
+        return back()->with('ok', $user->hasSmsMenu() ? "{$user->name} এখন BULK SMS মেনু পাবে।" : "{$user->name} এখন BULK SMS মেনু পাবে না।");
     }
 
     public function customerBalance(Request $request, User $user, SmsWallet $wallet): RedirectResponse
     {
         $data = $request->validate(['amount' => 'required|numeric|decimal:0,2|between:0.01,10000000', 'direction' => 'required|in:add,take', 'note' => 'nullable|string|max:150']);
         $amount = SmsMoney::toUnits($data['amount']);
+        $add = $data['direction'] === 'add';
         try {
-            $wallet->change($user, $data['direction'] === 'add' ? $amount : -$amount, 'adjust', $data['note'] ?? 'অ্যাডমিন');
+            $wallet->change($user, $add ? $amount : -$amount, 'adjust', $data['note'] ?? ($add ? 'ব্যালান্স যোগ' : 'ব্যালান্স রিফান্ড'));
         } catch (SmsException $e) {
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'ব্যালান্স আপডেট হয়েছে।');
+        return back()->with('ok', SmsMoney::format($amount).($add ? ' যোগ হয়েছে।' : ' রিফান্ড হয়েছে।').' এখন ব্যালান্স '.SmsMoney::format($user->sms_balance).'।');
     }
 
     // ---------- Sender IDs ----------
@@ -165,36 +181,49 @@ class SmsController extends Controller
 
     public function gatewayForm(?SmsGateway $gateway = null): View
     {
-        return view('admin.sms.gateway-form', ['gateway' => $gateway ?? new SmsGateway(['driver' => 'custom', 'active' => true, 'is_default' => ! SmsGateway::where('is_default', true)->exists()])]);
+        return view('admin.sms.gateway-form', ['gateway' => $gateway ?? new SmsGateway]);
     }
 
+    /**
+     * The admin gives only the key, the sender IDs and, if needed, the address. The address decides the driver,
+     * which knows everything else about the company's API.
+     */
     public function gatewaySave(Request $request, ?SmsGateway $gateway = null): RedirectResponse
     {
         $gateway ??= new SmsGateway;
-        $custom = $request->input('driver') === 'custom';
         $old = $gateway->config ?? [];
+        $request->merge(['url' => $this->plainUrl($request->input('url')), 'senders' => $this->senderList($request->input('senders'))]);
+        $url = $request->input('url') ?? $old['url'] ?? null;
+        $sameUrl = $gateway->exists && $url === ($old['url'] ?? null);
+        $driver = $url ? SmsGateway::driverFor($url) : $gateway->driver;
+        // An API set up field by field before this form existed keeps working on its own address.
+        $driver ??= $sameUrl ? $gateway->driver : null;
+        $sameHost = $gateway->exists && ($sameUrl || parse_url((string) $url, PHP_URL_HOST) === parse_url((string) ($old['url'] ?? ''), PHP_URL_HOST));
+        $savedKey = $sameHost ? $old['api_key'] ?? null : null;
+
         $data = $request->validate([
-            'name' => 'required|string|max:100',
-            'driver' => ['required', Rule::in(array_keys(SmsGateway::DRIVERS))],
-            'default_sender' => [Rule::requiredIf($request->input('driver') === 'bulksmsbd'), 'nullable', 'string', 'max:20'],
-            'api_key' => [Rule::requiredIf(in_array($request->input('driver'), ['bulksmsbd', 'alpha'], true) && empty($old['api_key'])), 'nullable', 'string', 'max:500'],
-            'url' => [Rule::requiredIf($custom), 'nullable', 'url:http,https', 'max:500'],
-            'method' => [Rule::requiredIf($custom), 'nullable', 'in:GET,POST,JSON'],
-            'params' => [Rule::requiredIf($custom), 'nullable', 'string', 'max:3000'],
-            'headers' => 'nullable|string|max:2000',
-            'success_text' => [Rule::requiredIf($custom), 'nullable', 'string', 'max:200'],
-        ], ['success_text.required' => 'সফল হলে API কী লেখে সেটা দিন।', 'default_sender.required' => 'BulkSMSBD-তে Sender ID (নম্বর বা নাম) দিতেই হবে।']);
+            'api_key' => [Rule::requiredIf($driver !== 'test' && blank($savedKey)), 'nullable', 'string', 'max:500'],
+            'senders' => [Rule::requiredIf(in_array($driver, ['smsapiv3', 'bulksmsbd'], true)), 'array', 'max:50'],
+            'senders.*' => ['string', 'regex:/^[A-Za-z0-9 .&_-]{3,20}$/'],
+            'url' => ['nullable', 'url:http,https', 'max:500', function (string $attribute, mixed $value, \Closure $fail) use ($driver) {
+                if ($driver === null) {
+                    $fail('এই ঠিকানার কোম্পানির API এখনো যুক্ত নেই। ঠিকানাটা ঠিক আছে কিনা দেখুন।');
+                }
+            }],
+        ], ['api_key.required' => 'API key দিন।', 'senders.required' => 'অন্তত একটা Sender ID দিন।', 'senders.*.regex' => 'Sender ID ":input" ঠিক নেই।', 'url.url' => 'API ঠিকানা (URL) ঠিক নেই।']);
 
-        if ($custom && (! str_contains($data['params'], '{message}') || ! preg_match('/\{to(_local)?\}/', $data['params']))) {
-            return back()->withInput($request->except('api_key'))->withErrors(['params' => 'প্যারামিটারে {to} (বা {to_local}) আর {message} থাকতে হবে।']);
-        }
-        $config = $custom ? array_intersect_key($data, array_flip(['url', 'method', 'params', 'headers', 'success_text'])) : [];
-        $config['api_key'] = $data['api_key'] ?? ($gateway->driver === $data['driver'] ? $old['api_key'] ?? null : null);
+        $config = ['api_key' => $data['api_key'] ?? $savedKey, 'senders' => $data['senders'] ?? [], 'url' => $url] + ($driver === 'custom' ? $old : []);
+        $config = array_filter($config, fn ($v) => $v !== null);
 
-        DB::transaction(function () use ($request, $gateway, $data, $config) {
+        DB::transaction(function () use ($request, $gateway, $driver, $config, $url) {
+            $isNew = ! $gateway->exists;
+            if ($isNew || $gateway->driver !== $driver) {
+                $otherCompany = $driver === 'smsapiv3' && $url && ! str_contains($url, 'fastsmsbd.com');
+                $gateway->name = $otherCompany ? parse_url($url, PHP_URL_HOST) : SmsGateway::DRIVERS[$driver];
+            }
             $gateway->fill([
-                'name' => $data['name'], 'driver' => $data['driver'], 'default_sender' => $data['default_sender'] ?? null, 'config' => $config,
-                'active' => $request->boolean('active'), 'is_default' => $request->boolean('is_default'), 'paused_reason' => null,
+                'driver' => $driver, 'default_sender' => $config['senders'][0] ?? null, 'config' => $config,
+                'active' => $isNew || $request->boolean('active'), 'is_default' => $isNew || $request->boolean('is_default'), 'paused_reason' => null,
             ])->save();
             if ($gateway->is_default) {
                 SmsGateway::whereKeyNot($gateway->id)->update(['is_default' => false]);
@@ -202,6 +231,25 @@ class SmsController extends Controller
         });
 
         return redirect()->route('admin.sms.gateways')->with('ok', 'গেটওয়ে সেভ হয়েছে। এবার একটা টেস্ট SMS পাঠিয়ে দেখুন।');
+    }
+
+    /** The address without the "?apikey=(APIKEY)&..." sample that companies print after it. */
+    private function plainUrl(mixed $url): ?string
+    {
+        $url = is_string($url) ? trim(preg_split('/[?#]/', $url)[0]) : '';
+        if ($url === '') {
+            return null;
+        }
+
+        return rtrim(preg_match('#^https?://#i', $url) ? $url : "https://{$url}", '/');
+    }
+
+    /** @return list<string> */
+    private function senderList(mixed $text): array
+    {
+        $senders = array_map(fn (string $s) => ltrim(trim($s), '+'), preg_split('/[,\r\n]+/', is_string($text) ? $text : '') ?: []);
+
+        return array_values(array_unique(array_filter($senders, fn (string $s) => $s !== '')));
     }
 
     public function gatewayTest(Request $request, SmsGateway $gateway): RedirectResponse

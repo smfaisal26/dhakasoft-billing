@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Setting;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,7 +20,7 @@ class SmsApiKey
         if (! $user) {
             return response()->json(['success' => false, 'message' => 'Invalid API key.'], 401);
         }
-        if (! $user->canUseSms() || (Setting::get('sms_enabled') !== '1' && ! $user->isAdmin())) {
+        if (! $user->canUseSms() || ! $user->hasSmsMenu()) {
             return response()->json(['success' => false, 'message' => 'SMS is not active on this account.'], 403);
         }
         $request->setUserResolver(fn () => $user);

@@ -92,11 +92,12 @@ class CampaignBuilder
         $gateway = SmsGateway::default();
         if (filled($sender)) {
             $approved = SmsSenderId::with('gateway')->where('user_id', $user->id)->where('sender', $sender)->where('status', 'approved')->first();
-            if (! $approved) {
+            if ($approved) {
+                $gateway = $approved->gateway?->active ? $approved->gateway : $gateway;
+                $sender = $approved->sender;
+            } elseif (! in_array($sender, $gateway?->senderIdsFor($user) ?? [], true)) {
                 throw new SmsException('এই Sender ID অনুমোদিত নয়।');
             }
-            $gateway = $approved->gateway?->active ? $approved->gateway : $gateway;
-            $sender = $approved->sender;
         }
         if (! $gateway) {
             throw new SmsException('SMS পাঠানো এখন বন্ধ আছে। একটু পরে চেষ্টা করুন।');
