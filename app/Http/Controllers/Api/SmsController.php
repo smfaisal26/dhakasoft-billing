@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\SmsCampaign;
+use App\Services\Sms\CampaignBuilder;
+use App\Services\Sms\PhoneNumber;
+use App\Services\Sms\SmsDispatcher;
+use App\Services\Sms\SmsException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class SmsController extends Controller
+{
+    public function send(Request $request, CampaignBuilder $builder, SmsDispatcher $dispatcher): JsonResponse
+    {
+        if (is_array($request->input('to'))) {
+            $request->merge(['to' => implode(',', array_filter($request->input('to'), 'is_scalar'))]);
+        }
+        $data = $request->validate([
+            'to' => 'required|string',
+            'message' => 'required|string|max:2000',
+            'sender_id' => 'nullable|string|max:20',
+            'type' => 'nullable|in:transactional,promotional',
+            'schedule' => 'nullable|date|after:now',
+        ]);
+        $list = PhoneNumber::parseList($data['to']);
+        try {
+            $campaign = $builder->create($request->user(), [
+                'name' => 'API '.now()->format('d M H:i'),
+                'message' => $data['message'],
+                'type' => $data['type'] ?? 'transactional',
+                'sender' => $data['sender_id'] ?? null,
+                'scheduled_at' => $data['schedule'] ?? null,
+                'source' => 'api',
+            ], $list['contacts']);
+        } catch (SmsException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+        $dispatcher->sendNowIfSmall($campaign);
+
+        return response()->json([
+            'success' => true,
+            'id' => $campaign->id,
+            'recipients' => $campaign->total,
+            'invalid' => $list['invalid'],
+            'credits' => $campaign->credits,
+            'balance' => $request->user()->fresh()->sms_balance,
+        ]);
+    }
+
+    public function balance(Request $request): JsonResponse
+    {
+        return response()->json(['success' => true, 'balance' => $request->user()->sms_balance]);
+    }
+
+    public function report(Request $request, int $campaign): JsonResponse
+    {
+        $campaign = SmsCampaign::where('user_id', $request->user()->id)->findOrFail($campaign);
+
+        return response()->json([
+            'success' => true,
+            'id' => $campaign->id,
+            'status' => $campaign->status,
+            'messages' => $campaign->messages()->orderBy('id')->paginate(500, ['phone', 'status', 'credits', 'error'])->items(),
+        ]);
+    }
+}

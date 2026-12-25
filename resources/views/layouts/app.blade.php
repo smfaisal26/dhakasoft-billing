@@ -17,6 +17,10 @@
 @php($menu = ! auth()->check() ? [] : ($admin
     ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'client.services' => ['আমার সার্ভিস', '🖥️'], 'client.domains' => ['আমার ডোমেইন', '🌐'], 'client.invoices' => ['ইনভয়েস', '🧾'], 'client.tickets' => ['সাপোর্ট', '💬'], 'home' => ['নতুন অর্ডার', '🛒'], 'domains.search' => ['ডোমেইন খুঁজুন', '🔎']]))
+@php($smsMenu = ! $menu ? [] : ($admin
+    ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.packages' => 'প্যাকেজ', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'SMS সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
+    : (\App\Models\Setting::get('sms_enabled') !== '1' && ! auth()->user()->isAdmin() ? [] : array_filter(['client.sms.index' => 'ওভারভিউ', 'client.sms.compose' => 'SMS পাঠান', 'client.sms.campaigns' => 'রিপোর্ট', 'client.sms.groups' => 'কন্টাক্ট গ্রুপ', 'client.sms.templates' => 'টেমপ্লেট', 'client.sms.senders' => 'Sender ID', 'client.sms.packages' => 'SMS কিনুন', 'client.sms.reseller' => auth()->user()->isSmsReseller() ? 'আমার ক্লায়েন্ট (রিসেলার)' : null, 'client.sms.api' => 'ডেভেলপার API']))))
+@php($smsOpen = request()->routeIs('*.sms.*'))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
 <div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
 <header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white sticky top-0 z-30 shadow">
@@ -54,6 +58,16 @@
                 <span class="w-6 text-center">{{ $icon }}</span>{{ $l }}
             </a>
         @endforeach
+        @if($smsMenu)
+            <details class="group" @if($smsOpen) open @endif>
+                <summary class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] cursor-pointer list-none [&::-webkit-details-marker]:hidden border-l-4 {{ $smsOpen ? 'border-indigo-600 text-indigo-700 font-semibold' : 'border-transparent text-slate-700 hover:bg-slate-50' }}">
+                    <span class="w-6 text-center">📨</span>BULK SMS<span class="ml-auto text-xs transition-transform group-open:rotate-90" aria-hidden="true">▶</span>
+                </summary>
+                @foreach($smsMenu as $r => $l)
+                    <a href="{{ route($r) }}" class="block pl-[60px] pr-5 py-2.5 lg:py-1.5 text-sm {{ $isActive($r) ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-slate-600 hover:bg-slate-50' }}">{{ $l }}</a>
+                @endforeach
+            </details>
+        @endif
     </nav>
     <div class="border-t p-4 space-y-2 text-sm">
         @if(auth()->user()->isAdmin())
@@ -72,6 +86,14 @@
         overlay.classList.toggle('pointer-events-none', !open);
         document.body.classList.toggle('overflow-hidden', open);
     }
+    // Long menus: start with the open page's link in view.
+    (() => {
+        const nav = document.querySelector('#drawer nav');
+        const current = nav.querySelector('a.font-semibold');
+        if (current && current.offsetTop + current.offsetHeight > nav.offsetTop + nav.clientHeight) {
+            nav.scrollTop = current.offsetTop - nav.offsetTop - nav.clientHeight / 2;
+        }
+    })();
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { toggleDrawer(false); } });
     window.matchMedia('(min-width: 1024px)').addEventListener('change', () => toggleDrawer(false));
 </script>

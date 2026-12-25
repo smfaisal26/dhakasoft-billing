@@ -4,13 +4,18 @@ use App\Http\Controllers\Admin\AdminController as A;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\ServerController as S;
+use App\Http\Controllers\Admin\SmsController as SA;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Client\ClientController as C;
 use App\Http\Controllers\Client\DomainController as D;
+use App\Http\Controllers\Client\SmsContactController as SG;
+use App\Http\Controllers\Client\SmsController as SC;
+use App\Http\Controllers\Client\SmsResellerController as SR;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PaymentController as P;
 use App\Http\Controllers\TicketController as T;
 use App\Http\Middleware\AdminOnly;
+use App\Http\Middleware\SmsAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -54,6 +59,41 @@ Route::middleware('auth')->prefix('client')->name('client.')->group(function () 
     Route::post('/tickets/{ticket}/close', [T::class, 'close'])->name('tickets.close');
     Route::get('/profile', [C::class, 'profile'])->name('profile');
     Route::post('/profile', [C::class, 'updateProfile']);
+
+    Route::middleware(SmsAccess::class)->prefix('sms')->name('sms.')->group(function () {
+        Route::get('/', [SC::class, 'index'])->name('index');
+        Route::get('/send', [SC::class, 'compose'])->name('compose');
+        Route::post('/send', [SC::class, 'send'])->name('send')->middleware('throttle:30,1');
+        Route::get('/campaigns', [SC::class, 'campaigns'])->name('campaigns');
+        Route::get('/campaigns/{campaign}', [SC::class, 'campaign'])->name('campaigns.show');
+        Route::get('/campaigns/{campaign}/export', [SC::class, 'export'])->name('campaigns.export');
+        Route::post('/campaigns/{campaign}/cancel', [SC::class, 'cancel'])->name('campaigns.cancel');
+        Route::get('/groups', [SG::class, 'index'])->name('groups');
+        Route::post('/groups', [SG::class, 'store'])->name('groups.store');
+        Route::post('/groups/import-clients', [SG::class, 'importClients'])->name('groups.clients');
+        Route::get('/groups/{group}', [SG::class, 'show'])->name('groups.show');
+        Route::post('/groups/{group}/import', [SG::class, 'import'])->name('groups.import');
+        Route::post('/groups/{group}/delete', [SG::class, 'delete'])->name('groups.delete');
+        Route::post('/groups/{group}/contacts/{contact}/delete', [SG::class, 'deleteContact'])->name('groups.contacts.delete');
+        Route::post('/blocks', [SG::class, 'block'])->name('blocks.store');
+        Route::post('/blocks/{block}/delete', [SG::class, 'unblock'])->name('blocks.delete');
+        Route::get('/templates', [SC::class, 'templates'])->name('templates');
+        Route::post('/templates', [SC::class, 'templateSave'])->name('templates.store');
+        Route::post('/templates/{template}', [SC::class, 'templateSave'])->name('templates.update');
+        Route::post('/templates/{template}/delete', [SC::class, 'templateDelete'])->name('templates.delete');
+        Route::get('/senders', [SC::class, 'senders'])->name('senders');
+        Route::post('/senders', [SC::class, 'senderRequest'])->name('senders.store')->middleware('throttle:10,1');
+        Route::get('/packages', [SC::class, 'packages'])->name('packages');
+        Route::post('/packages/{package}/buy', [SC::class, 'buy'])->name('packages.buy')->middleware('throttle:10,1');
+        Route::get('/api', [SC::class, 'api'])->name('api');
+        Route::post('/api/key', [SC::class, 'apiKey'])->name('api.key');
+        Route::post('/api/key/delete', [SC::class, 'apiKeyDelete'])->name('api.key.delete');
+        Route::get('/reseller', [SR::class, 'index'])->name('reseller');
+        Route::post('/reseller', [SR::class, 'store'])->name('reseller.store')->middleware('throttle:20,1');
+        Route::get('/reseller/{client}', [SR::class, 'show'])->name('reseller.show');
+        Route::post('/reseller/{client}/transfer', [SR::class, 'transfer'])->name('reseller.transfer');
+        Route::post('/reseller/{client}/toggle', [SR::class, 'toggle'])->name('reseller.toggle');
+    });
 });
 
 Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->group(function () {
@@ -110,4 +150,35 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/settings', [A::class, 'settings'])->name('settings');
     Route::post('/settings', [A::class, 'settingsSave']);
     Route::post('/cron/run', [A::class, 'runCron'])->name('cron.run');
+
+    Route::prefix('sms')->name('sms.')->group(function () {
+        Route::get('/', [SA::class, 'index'])->name('index');
+        Route::get('/campaigns', [SA::class, 'campaigns'])->name('campaigns');
+        Route::get('/campaigns/{campaign}', [SA::class, 'campaign'])->name('campaigns.show');
+        Route::post('/campaigns/{campaign}/cancel', [SA::class, 'campaignCancel'])->name('campaigns.cancel');
+        Route::get('/customers', [SA::class, 'customers'])->name('customers');
+        Route::get('/customers/{user}', [SA::class, 'customer'])->name('customers.show');
+        Route::post('/customers/{user}', [SA::class, 'customerUpdate'])->name('customers.update');
+        Route::post('/customers/{user}/credits', [SA::class, 'customerCredits'])->name('customers.credits');
+        Route::get('/packages', [SA::class, 'packages'])->name('packages');
+        Route::get('/packages/new', [SA::class, 'packageForm'])->name('packages.create');
+        Route::post('/packages', [SA::class, 'packageSave'])->name('packages.store');
+        Route::get('/packages/{package}/edit', [SA::class, 'packageForm'])->name('packages.edit');
+        Route::post('/packages/{package}', [SA::class, 'packageSave'])->name('packages.update');
+        Route::get('/senders', [SA::class, 'senders'])->name('senders');
+        Route::post('/senders/{sender}', [SA::class, 'senderUpdate'])->name('senders.update');
+        Route::get('/gateways', [SA::class, 'gateways'])->name('gateways');
+        Route::get('/gateways/new', [SA::class, 'gatewayForm'])->name('gateways.create');
+        Route::post('/gateways', [SA::class, 'gatewaySave'])->name('gateways.store');
+        Route::get('/gateways/{gateway}/edit', [SA::class, 'gatewayForm'])->name('gateways.edit');
+        Route::post('/gateways/{gateway}', [SA::class, 'gatewaySave'])->name('gateways.update');
+        Route::post('/gateways/{gateway}/test', [SA::class, 'gatewayTest'])->name('gateways.test');
+        Route::post('/gateways/{gateway}/balance', [SA::class, 'gatewayBalance'])->name('gateways.balance');
+        Route::post('/gateways/{gateway}/resume', [SA::class, 'gatewayResume'])->name('gateways.resume');
+        Route::get('/blocks', [SA::class, 'blocks'])->name('blocks');
+        Route::post('/blocks', [SA::class, 'blockStore'])->name('blocks.store');
+        Route::post('/blocks/{block}/delete', [SA::class, 'blockDelete'])->name('blocks.delete');
+        Route::get('/settings', [SA::class, 'settings'])->name('settings');
+        Route::post('/settings', [SA::class, 'settingsSave']);
+    });
 });

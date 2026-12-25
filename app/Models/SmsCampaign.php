@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+use App\Services\Sms\PromoWindow;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class SmsCampaign extends Model
+{
+    public const STATUSES = ['pending' => 'অপেক্ষায়', 'sending' => 'যাচ্ছে', 'completed' => 'সম্পন্ন', 'cancelled' => 'বাতিল'];
+
+    protected $fillable = ['user_id', 'gateway_id', 'token', 'name', 'sender', 'type', 'source', 'message', 'status', 'total', 'credits', 'scheduled_at', 'completed_at'];
+
+    protected function casts(): array
+    {
+        return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function gateway(): BelongsTo
+    {
+        return $this->belongsTo(SmsGateway::class, 'gateway_id');
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(SmsMessage::class, 'campaign_id');
+    }
+
+    /** Campaigns whose time has come. Promotional ones wait until the allowed hours. */
+    public function scopeDue(Builder $query): void
+    {
+        $query->whereIn('status', ['pending', 'sending'])
+            ->where(fn (Builder $q) => $q->whereNull('scheduled_at')->orWhere('scheduled_at', '<=', now()))
+            ->when(! PromoWindow::isOpen(), fn (Builder $q) => $q->where('type', '!=', 'promotional'));
+    }
+
+    public function scopeWithProgress(Builder $query): void
+    {
+        $query->withCount([
+            'messages as sent_count' => fn (Builder $q) => $q->where('status', 'sent'),
+            'messages as failed_count' => fn (Builder $q) => $q->whereIn('status', ['failed', 'unknown']),
+        ]);
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, ['pending', 'sending'], true);
+    }
+}

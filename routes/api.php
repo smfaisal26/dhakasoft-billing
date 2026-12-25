@@ -1,0 +1,11 @@
+<?php
+
+use App\Http\Controllers\Api\SmsController;
+use App\Http\Middleware\SmsApiKey;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware([SmsApiKey::class, 'throttle:300,1'])->prefix('v1/sms')->name('api.sms.')->group(function () {
+    Route::post('/send', [SmsController::class, 'send'])->name('send');
+    Route::match(['get', 'post'], '/balance', [SmsController::class, 'balance'])->name('balance');
+    Route::match(['get', 'post'], '/report/{campaign}', [SmsController::class, 'report'])->name('report')->whereNumber('campaign');
+});

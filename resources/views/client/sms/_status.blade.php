@@ -1,0 +1,3 @@
+@php($colors = ['completed' => 'bg-emerald-100 text-emerald-800', 'sent' => 'bg-emerald-100 text-emerald-800', 'approved' => 'bg-emerald-100 text-emerald-800', 'pending' => 'bg-amber-100 text-amber-800', 'queued' => 'bg-amber-100 text-amber-800', 'sending' => 'bg-sky-100 text-sky-800', 'failed' => 'bg-rose-100 text-rose-800', 'rejected' => 'bg-rose-100 text-rose-800', 'unknown' => 'bg-orange-100 text-orange-800'])
+@php($labels = \App\Models\SmsMessage::STATUSES + \App\Models\SmsCampaign::STATUSES + ['approved' => 'অনুমোদিত', 'rejected' => 'বাতিল'])
+<span class="inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $colors[$s] ?? 'bg-slate-200 text-slate-600' }}">{{ $labels[$s] ?? $s }}</span>

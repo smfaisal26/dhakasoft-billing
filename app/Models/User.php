@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -15,19 +16,42 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'role', 'phone', 'company', 'address', 'status'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'sms_api_key_hash'];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'sms_balance' => 'integer',
+            'sms_active' => 'boolean',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function canUseSms(): bool
+    {
+        return $this->sms_active && $this->status === 'active' && ($this->smsParent === null || $this->smsParent->canUseSms());
+    }
+
+    public function isSmsReseller(): bool
+    {
+        return $this->sms_role === 'reseller';
+    }
+
+    /** The reseller this account belongs to. */
+    public function smsParent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'sms_parent_id');
+    }
+
+    public function smsClients(): HasMany
+    {
+        return $this->hasMany(self::class, 'sms_parent_id');
     }
 
     public function services(): HasMany
