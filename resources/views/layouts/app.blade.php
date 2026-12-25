@@ -18,52 +18,39 @@
     ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'client.services' => ['আমার সার্ভিস', '🖥️'], 'client.domains' => ['আমার ডোমেইন', '🌐'], 'client.invoices' => ['ইনভয়েস', '🧾'], 'client.tickets' => ['সাপোর্ট', '💬'], 'home' => ['নতুন অর্ডার', '🛒'], 'domains.search' => ['ডোমেইন খুঁজুন', '🔎']]))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
-<header class="no-print {{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white sticky top-0 z-30 shadow">
+<div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
+<header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white sticky top-0 z-30 shadow">
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
         @if($menu)
-            <button type="button" class="lg:hidden -ml-1 p-2 rounded hover:bg-white/10" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
+            <button type="button" class="-ml-1 p-2 rounded hover:bg-white/10" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
         @endif
         <a href="{{ route('home') }}" class="font-bold text-lg whitespace-nowrap">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
-        <nav class="hidden lg:flex flex-wrap gap-1 text-sm flex-1">
-            @foreach($menu as $r => [$l, $icon])
-                <a href="{{ route($r) }}" class="px-3 py-1.5 rounded hover:bg-white/10 {{ $isActive($r) ? 'bg-white/15' : '' }}">{{ $l }}</a>
-            @endforeach
-        </nav>
         <div class="flex items-center gap-3 text-sm ml-auto">
-            @auth
-                <div class="hidden lg:flex items-center gap-3">
-                    @if(auth()->user()->isAdmin())
-                        <a href="{{ $admin ? route('client.dashboard') : route('admin.dashboard') }}" class="underline opacity-80">{{ $admin ? 'ক্লায়েন্ট ভিউ' : 'অ্যাডমিন' }}</a>
-                    @else
-                        <a href="{{ route('client.profile') }}" class="opacity-90">{{ auth()->user()->name }}</a>
-                    @endif
-                    <form method="POST" action="{{ route('logout') }}">@csrf<button class="bg-white/15 rounded px-3 py-1.5">লগআউট</button></form>
-                </div>
-            @else
+            @guest
                 <a href="{{ route('login') }}">লগইন</a>
                 <a href="{{ route('register') }}" class="bg-white text-indigo-700 rounded px-3 py-1.5 font-semibold">রেজিস্টার</a>
-            @endauth
+            @endguest
         </div>
     </div>
 </header>
 @if($menu)
 <div id="drawer-overlay" class="no-print lg:hidden fixed inset-0 z-40 bg-black/50 opacity-0 pointer-events-none transition-opacity" onclick="toggleDrawer(false)"></div>
-<aside id="drawer" class="no-print lg:hidden fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white shadow-xl -translate-x-full transition-transform duration-200 flex flex-col" aria-label="মেনু">
+<aside id="drawer" class="no-print fixed inset-y-0 left-0 z-50 w-72 lg:w-64 max-w-[85vw] bg-white shadow-xl lg:shadow -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col" aria-label="মেনু">
     <div class="{{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white px-5 py-4 flex items-start justify-between">
-        <div>
-            <div class="font-bold text-lg">{{ $company }}</div>
-            <div class="text-sm opacity-90">{{ auth()->user()->name }}</div>
-            <div class="text-xs opacity-70">{{ auth()->user()->email }}</div>
+        <div class="min-w-0">
+            <a href="{{ route('home') }}" class="font-bold text-lg">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
+            <div class="text-sm opacity-90 truncate">{{ auth()->user()->name }}</div>
+            <div class="text-xs opacity-70 truncate">{{ auth()->user()->email }}</div>
         </div>
-        <button type="button" class="p-1 rounded hover:bg-white/10" aria-label="মেনু বন্ধ করুন" onclick="toggleDrawer(false)">
+        <button type="button" class="lg:hidden p-1 rounded hover:bg-white/10" aria-label="মেনু বন্ধ করুন" onclick="toggleDrawer(false)">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
     </div>
     <nav class="flex-1 overflow-y-auto py-2">
         @foreach($menu as $r => [$l, $icon])
-            <a href="{{ route($r) }}" class="flex items-center gap-3 px-5 py-3 text-[15px] {{ $isActive($r) ? 'bg-indigo-50 text-indigo-700 font-semibold border-l-4 border-indigo-600' : 'text-slate-700 hover:bg-slate-50 border-l-4 border-transparent' }}">
+            <a href="{{ route($r) }}" class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] {{ $isActive($r) ? 'bg-indigo-50 text-indigo-700 font-semibold border-l-4 border-indigo-600' : 'text-slate-700 hover:bg-slate-50 border-l-4 border-transparent' }}">
                 <span class="w-6 text-center">{{ $icon }}</span>{{ $l }}
             </a>
         @endforeach
@@ -86,6 +73,7 @@
         document.body.classList.toggle('overflow-hidden', open);
     }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { toggleDrawer(false); } });
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', () => toggleDrawer(false));
 </script>
 @endif
 <main class="max-w-7xl mx-auto px-4 py-6">
@@ -109,5 +97,6 @@
         @if($officeAddress)<div><div class="font-semibold text-slate-800">অফিসের ঠিকানা</div><div class="whitespace-pre-line">{{ $officeAddress }}</div></div>@endif
     </div>
 </footer>
+</div>
 </body>
 </html>
