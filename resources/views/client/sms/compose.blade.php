@@ -2,7 +2,7 @@
 @section('title', 'SMS পাঠান')
 @section('content')
 @php($in = 'w-full border rounded-lg px-3 py-2')
-<div class="flex justify-between items-center mb-6"><h1 class="text-2xl font-bold">SMS পাঠান</h1><div class="text-sm">ব্যালান্স: <b class="text-indigo-700">{{ number_format($user->sms_balance) }}</b> ক্রেডিট</div></div>
+<div class="flex justify-between items-center mb-6"><h1 class="text-2xl font-bold">SMS পাঠান</h1><div class="text-sm">ব্যালান্স: <b class="text-indigo-700">{{ \App\Services\Sms\SmsMoney::format($user->sms_balance) }}</b></div></div>
 <form method="POST" action="{{ route('client.sms.send') }}" enctype="multipart/form-data" id="sms-form" class="grid lg:grid-cols-3 gap-6">@csrf
     <input type="hidden" name="token" value="{{ $token }}">
     <div class="lg:col-span-2 space-y-6">
@@ -33,7 +33,7 @@
     <div class="space-y-6">
         <div class="bg-white rounded-xl shadow p-6 space-y-4">
             <h2 class="font-semibold">৩. অপশন</h2>
-            <div><label for="sender" class="block text-sm mb-1">Sender ID</label><select id="sender" name="sender" class="{{ $in }}"><option value="" data-rate="{{ $defaultRate }}">সাধারণ নম্বর থেকে</option>@foreach($senders as $s)<option data-rate="{{ \App\Services\Sms\CampaignBuilder::creditsPerPart($s) }}" @selected(old('sender') === $s)>{{ $s }}</option>@endforeach</select>
+            <div><label for="sender" class="block text-sm mb-1">Sender ID</label><select id="sender" name="sender" class="{{ $in }}"><option value="" data-rate="{{ (int) \App\Services\Sms\SmsRates::perPart($user, $defaultMasking) }}">সাধারণ নম্বর থেকে</option>@foreach($senders as $s)<option data-rate="{{ (int) \App\Services\Sms\SmsRates::perPart($user, \App\Services\Sms\SmsRates::isMasking($s)) }}" @selected(old('sender') === $s)>{{ $s }}</option>@endforeach</select>
                 <a href="{{ route('client.sms.senders') }}" class="text-xs text-indigo-600">নিজের ব্র্যান্ড নামের আবেদন করুন</a></div>
             <div><label for="type" class="block text-sm mb-1">SMS-এর ধরন</label><select id="type" name="type" class="{{ $in }}"><option value="promotional" @selected(old('type') === 'promotional')>অফার / প্রচার</option><option value="transactional" @selected(old('type') === 'transactional')>তথ্য / নোটিশ / OTP</option></select>
                 <p class="text-xs text-slate-500 mt-1">প্রচারের SMS শুধু {{ \App\Services\Sms\PromoWindow::label() }} সময়ে যায়, অন্য সময়ে দিলে অপেক্ষায় থাকে।</p></div>
@@ -41,10 +41,11 @@
             <div><label for="name" class="block text-sm mb-1">ক্যাম্পেইনের নাম (ঐচ্ছিক)</label><input id="name" name="name" value="{{ old('name') }}" maxlength="100" class="{{ $in }}"></div>
         </div>
         <div class="bg-white rounded-xl shadow p-6">
+            @if(\App\Services\Sms\SmsRates::perPart($user, $defaultMasking) === null)<p class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm mb-3">SMS-এর রেট এখনো বসানো হয়নি, তাই পাঠানো যাবে না।</p>@endif
             <div class="flex justify-between text-sm mb-1"><span>আনুমানিক নম্বর</span><b id="est-count">0</b></div>
-            <div class="flex justify-between text-sm mb-4"><span>আনুমানিক ক্রেডিট</span><b id="est-credits">0</b></div>
+            <div class="flex justify-between text-sm mb-4"><span>আনুমানিক খরচ</span><b id="est-cost">0</b></div>
             <button id="submit" class="w-full bg-indigo-600 text-white rounded-lg px-6 py-3 font-semibold disabled:opacity-60">পাঠান</button>
-            <p class="text-xs text-slate-500 mt-2">ব্যর্থ SMS-এর ক্রেডিট নিজে থেকেই ফেরত আসে। একই নম্বর দুবার থাকলে একবারই যায়।</p>
+            <p class="text-xs text-slate-500 mt-2">ব্যর্থ SMS-এর টাকা নিজে থেকেই ফেরত আসে। একই নম্বর দুবার থাকলে একবারই যায়।</p>
         </div>
     </div>
 </form>
@@ -72,7 +73,7 @@
         let count = numbers($('numbers').value + '\n' + fileText);
         form.querySelectorAll('[data-count]:checked').forEach(b => count += +b.dataset.count);
         $('est-count').textContent = count.toLocaleString();
-        $('est-credits').textContent = (count * m.parts * +$('sender').selectedOptions[0].dataset.rate).toLocaleString();
+        $('est-cost').textContent = @js(\App\Models\Setting::get('currency_symbol')) + (count * m.parts * +$('sender').selectedOptions[0].dataset.rate / {{ \App\Services\Sms\SmsMoney::UNITS }}).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
     }
     form.addEventListener('input', update);
     form.addEventListener('change', update);
@@ -80,7 +81,7 @@
     $('template')?.addEventListener('change', e => { if (e.target.value) { message.value = e.target.value; update(); } });
     form.querySelectorAll('[data-insert]').forEach(b => b.addEventListener('click', () => { message.setRangeText(b.dataset.insert, message.selectionStart, message.selectionEnd, 'end'); message.focus(); update(); }));
     form.addEventListener('submit', e => {
-        if (!confirm(`${$('est-count').textContent}টি নম্বরে পাঠাবেন? আনুমানিক ${$('est-credits').textContent} ক্রেডিট কাটবে।`)) { e.preventDefault(); return; }
+        if (!confirm(`${$('est-count').textContent}টি নম্বরে পাঠাবেন? আনুমানিক ${$('est-cost').textContent} কাটবে।`)) { e.preventDefault(); return; }
         $('submit').disabled = true;
     });
     window.addEventListener('pageshow', () => { $('submit').disabled = false; });

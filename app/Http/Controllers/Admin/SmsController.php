@@ -10,15 +10,15 @@ use App\Models\SmsBlock;
 use App\Models\SmsCampaign;
 use App\Models\SmsGateway;
 use App\Models\SmsMessage;
-use App\Models\SmsPackage;
 use App\Models\SmsSenderId;
 use App\Models\SmsTransaction;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Sms\PhoneNumber;
-use App\Services\Sms\SmsCredits;
 use App\Services\Sms\SmsDispatcher;
 use App\Services\Sms\SmsException;
+use App\Services\Sms\SmsMoney;
+use App\Services\Sms\SmsWallet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +27,8 @@ use Illuminate\View\View;
 
 class SmsController extends Controller
 {
+    public const RATE_RULE = 'nullable|numeric|decimal:0,4|between:0.0001,1000';
+
     public function index(): View
     {
         $month = now()->startOfMonth();
@@ -38,7 +40,7 @@ class SmsController extends Controller
                 'failed_today' => SmsMessage::whereIn('status', ['failed', 'unknown'])->where('attempted_at', '>=', today())->count(),
                 'queued' => SmsMessage::where('status', 'queued')->count(),
                 'held' => User::sum('sms_balance'),
-                'sales_month' => InvoiceItem::whereNotNull('sms_credits')->whereHas('invoice', fn ($q) => $q->where('status', 'paid')->where('paid_at', '>=', $month))->sum('amount'),
+                'topup_month' => InvoiceItem::where('sms_topup', true)->whereHas('invoice', fn ($q) => $q->where('status', 'paid')->where('paid_at', '>=', $month))->sum('amount'),
                 'pending_senders' => SmsSenderId::where('status', 'pending')->count(),
             ],
             'gateway' => SmsGateway::default(),
@@ -71,7 +73,7 @@ class SmsController extends Controller
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'ক্যাম্পেইন বাতিল হয়েছে, বাকি ক্রেডিট ফেরত গেছে।');
+        return back()->with('ok', 'ক্যাম্পেইন বাতিল হয়েছে, বাকি টাকা ফেরত গেছে।');
     }
 
     // ---------- Customers ----------
@@ -98,7 +100,10 @@ class SmsController extends Controller
 
     public function customerUpdate(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate(['sms_role' => 'required|in:client,reseller']);
+        $data = $request->validate(['sms_role' => 'required|in:client,reseller', 'sms_rate' => self::RATE_RULE, 'sms_masking_rate' => self::RATE_RULE]);
+        foreach (['sms_rate', 'sms_masking_rate'] as $rate) {
+            $data[$rate] = isset($data[$rate]) ? SmsMoney::toUnits($data[$rate]) : null;
+        }
         DB::transaction(function () use ($request, $user, $data) {
             if ($user->sms_role === 'reseller' && $data['sms_role'] === 'client') {
                 $user->smsClients()->update(['sms_parent_id' => null]); // they become direct clients
@@ -113,42 +118,17 @@ class SmsController extends Controller
         return back()->with('ok', 'অ্যাকাউন্ট আপডেট হয়েছে।');
     }
 
-    public function customerCredits(Request $request, User $user, SmsCredits $credits): RedirectResponse
+    public function customerBalance(Request $request, User $user, SmsWallet $wallet): RedirectResponse
     {
-        $data = $request->validate(['credits' => 'required|integer|not_in:0|between:-100000000,100000000', 'note' => 'nullable|string|max:150']);
+        $data = $request->validate(['amount' => 'required|numeric|decimal:0,2|between:0.01,10000000', 'direction' => 'required|in:add,take', 'note' => 'nullable|string|max:150']);
+        $amount = SmsMoney::toUnits($data['amount']);
         try {
-            $credits->change($user, (int) $data['credits'], 'adjust', $data['note'] ?? 'অ্যাডমিন সমন্বয়');
+            $wallet->change($user, $data['direction'] === 'add' ? $amount : -$amount, 'adjust', $data['note'] ?? 'অ্যাডমিন');
         } catch (SmsException $e) {
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'ক্রেডিট আপডেট হয়েছে।');
-    }
-
-    // ---------- Packages ----------
-    public function packages(): View
-    {
-        return view('admin.sms.packages', ['packages' => SmsPackage::orderBy('audience')->orderBy('sort')->orderBy('credits')->get()]);
-    }
-
-    public function packageForm(?SmsPackage $package = null): View
-    {
-        return view('admin.sms.package-form', ['package' => $package ?? new SmsPackage(['audience' => 'client', 'active' => true, 'sort' => 0])]);
-    }
-
-    public function packageSave(Request $request, ?SmsPackage $package = null): RedirectResponse
-    {
-        $data = $request->validate([
-            'name' => 'required|string|max:100',
-            'audience' => 'required|in:client,reseller',
-            'credits' => 'required|integer|min:1|max:100000000',
-            'price' => 'required|numeric|min:1|max:100000000',
-            'sort' => 'nullable|integer|min:0',
-        ]);
-        $data['sort'] ??= 0;
-        ($package ?? new SmsPackage)->fill($data + ['active' => $request->boolean('active')])->save();
-
-        return redirect()->route('admin.sms.packages')->with('ok', 'প্যাকেজ সেভ হয়েছে।');
+        return back()->with('ok', 'ব্যালান্স আপডেট হয়েছে।');
     }
 
     // ---------- Sender IDs ----------
@@ -289,7 +269,11 @@ class SmsController extends Controller
     public function settingsSave(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'sms_masking_rate' => 'required|integer|min:1|max:20',
+            'sms_rate_client' => self::RATE_RULE,
+            'sms_rate_client_masking' => self::RATE_RULE,
+            'sms_rate_reseller' => self::RATE_RULE,
+            'sms_rate_reseller_masking' => self::RATE_RULE,
+            'sms_min_topup' => 'required|integer|min:1|max:1000000',
             'sms_promo_start' => 'required|integer|min:0|max:23',
             'sms_promo_end' => 'required|integer|min:1|max:24|gt:sms_promo_start',
             'sms_blocked_words' => 'nullable|string|max:5000',

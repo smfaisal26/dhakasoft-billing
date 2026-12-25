@@ -83,8 +83,8 @@ Route::middleware('auth')->prefix('client')->name('client.')->group(function () 
         Route::post('/templates/{template}/delete', [SC::class, 'templateDelete'])->name('templates.delete');
         Route::get('/senders', [SC::class, 'senders'])->name('senders');
         Route::post('/senders', [SC::class, 'senderRequest'])->name('senders.store')->middleware('throttle:10,1');
-        Route::get('/packages', [SC::class, 'packages'])->name('packages');
-        Route::post('/packages/{package}/buy', [SC::class, 'buy'])->name('packages.buy')->middleware('throttle:10,1');
+        Route::get('/topup', [SC::class, 'topup'])->name('topup');
+        Route::post('/topup', [SC::class, 'topupOrder'])->name('topup.store')->middleware('throttle:10,1');
         Route::get('/api', [SC::class, 'api'])->name('api');
         Route::post('/api/key', [SC::class, 'apiKey'])->name('api.key');
         Route::post('/api/key/delete', [SC::class, 'apiKeyDelete'])->name('api.key.delete');
@@ -92,6 +92,7 @@ Route::middleware('auth')->prefix('client')->name('client.')->group(function () 
         Route::post('/reseller', [SR::class, 'store'])->name('reseller.store')->middleware('throttle:20,1');
         Route::get('/reseller/{client}', [SR::class, 'show'])->name('reseller.show');
         Route::post('/reseller/{client}/transfer', [SR::class, 'transfer'])->name('reseller.transfer');
+        Route::post('/reseller/{client}/rates', [SR::class, 'updateRates'])->name('reseller.rates');
         Route::post('/reseller/{client}/toggle', [SR::class, 'toggle'])->name('reseller.toggle');
     });
 });
@@ -159,12 +160,7 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
         Route::get('/customers', [SA::class, 'customers'])->name('customers');
         Route::get('/customers/{user}', [SA::class, 'customer'])->name('customers.show');
         Route::post('/customers/{user}', [SA::class, 'customerUpdate'])->name('customers.update');
-        Route::post('/customers/{user}/credits', [SA::class, 'customerCredits'])->name('customers.credits');
-        Route::get('/packages', [SA::class, 'packages'])->name('packages');
-        Route::get('/packages/new', [SA::class, 'packageForm'])->name('packages.create');
-        Route::post('/packages', [SA::class, 'packageSave'])->name('packages.store');
-        Route::get('/packages/{package}/edit', [SA::class, 'packageForm'])->name('packages.edit');
-        Route::post('/packages/{package}', [SA::class, 'packageSave'])->name('packages.update');
+        Route::post('/customers/{user}/balance', [SA::class, 'customerBalance'])->name('customers.balance');
         Route::get('/senders', [SA::class, 'senders'])->name('senders');
         Route::post('/senders/{sender}', [SA::class, 'senderUpdate'])->name('senders.update');
         Route::get('/gateways', [SA::class, 'gateways'])->name('gateways');

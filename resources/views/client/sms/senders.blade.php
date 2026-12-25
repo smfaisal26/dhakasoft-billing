@@ -12,7 +12,7 @@
         <h2 class="font-semibold">নতুন আবেদন</h2>
         <label for="s-name" class="block text-sm">নাম (৩-১১ ইংরেজি অক্ষর)</label><input id="s-name" name="sender" value="{{ old('sender') }}" required minlength="3" maxlength="11" placeholder="DHAKA SOFT" class="w-full border rounded-lg px-3 py-2">
         <label for="s-purpose" class="block text-sm">প্রতিষ্ঠানের নাম ও কী কাজে লাগবে</label><textarea id="s-purpose" name="purpose" rows="3" required maxlength="500" class="w-full border rounded-lg px-3 py-2">{{ old('purpose') }}</textarea>
-        <p class="text-xs text-slate-500">ব্র্যান্ড নামে প্রতি SMS-এ {{ \App\Services\Sms\CampaignBuilder::creditsPerPart('A') }} ক্রেডিট লাগে।</p>
+        <p class="text-xs text-slate-500">ব্র্যান্ড নামে প্রতি SMS-এর রেট: {{ \App\Services\Sms\SmsRates::label(auth()->user(), true) }}</p>
         <button class="w-full bg-indigo-600 text-white rounded-lg py-2 font-semibold">আবেদন করুন</button></form>
 </div>
 @endsection

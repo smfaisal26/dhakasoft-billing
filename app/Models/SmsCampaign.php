@@ -12,16 +12,22 @@ class SmsCampaign extends Model
 {
     public const STATUSES = ['pending' => 'অপেক্ষায়', 'sending' => 'যাচ্ছে', 'completed' => 'সম্পন্ন', 'cancelled' => 'বাতিল'];
 
-    protected $fillable = ['user_id', 'gateway_id', 'token', 'name', 'sender', 'type', 'source', 'message', 'status', 'total', 'credits', 'scheduled_at', 'completed_at'];
+    protected $fillable = ['user_id', 'gateway_id', 'token', 'name', 'sender', 'type', 'source', 'message', 'status', 'total', 'cost', 'reseller_id', 'margin', 'scheduled_at', 'completed_at'];
 
     protected function casts(): array
     {
-        return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime'];
+        return ['scheduled_at' => 'datetime', 'completed_at' => 'datetime', 'cost' => 'integer', 'margin' => 'integer'];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** The reseller who earns the margin on this campaign. */
+    public function reseller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reseller_id');
     }
 
     public function gateway(): BelongsTo

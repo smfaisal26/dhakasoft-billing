@@ -7,7 +7,7 @@
     <div><h1 class="text-2xl font-bold">{{ $campaign->name }} @include('client.sms._status', ['s' => $campaign->status])</h1>
         <div class="text-sm text-slate-500">@if($admin)<a class="text-indigo-600" href="{{ route('admin.sms.customers.show', $campaign->user_id) }}">{{ $campaign->user->name }}</a> &middot; {{ $campaign->gateway?->name }} &middot; @endif{{ $campaign->sender ?: 'সাধারণ নম্বর' }} &middot; {{ $campaign->type === 'promotional' ? 'প্রচার' : 'তথ্য' }} &middot; {{ ($campaign->scheduled_at ?? $campaign->created_at)->format('d M Y, h:i A') }}</div></div>
     <div class="flex gap-2">
-        @if($campaign->isOpen())<form method="POST" action="{{ route($admin ? 'admin.sms.campaigns.cancel' : 'client.sms.campaigns.cancel', $campaign) }}" onsubmit="return confirm('যেগুলো এখনো যায়নি সেগুলো বাতিল হবে আর ক্রেডিট ফেরত আসবে। বাতিল করবেন?')">@csrf<button class="border border-rose-300 text-rose-700 bg-white rounded-lg px-4 py-2 text-sm">বাতিল করুন</button></form>@endif
+        @if($campaign->isOpen())<form method="POST" action="{{ route($admin ? 'admin.sms.campaigns.cancel' : 'client.sms.campaigns.cancel', $campaign) }}" onsubmit="return confirm('যেগুলো এখনো যায়নি সেগুলো বাতিল হবে আর টাকা ফেরত আসবে। বাতিল করবেন?')">@csrf<button class="border border-rose-300 text-rose-700 bg-white rounded-lg px-4 py-2 text-sm">বাতিল করুন</button></form>@endif
         @unless($admin)<a href="{{ route('client.sms.campaigns.export', $campaign) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">CSV ডাউনলোড</a>@endunless
     </div>
 </div>
@@ -19,8 +19,8 @@
     </div>
 @endif
 <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-    @foreach([['মোট নম্বর', $campaign->total, ''], ['পাঠানো হয়েছে', $n('sent'), 'text-emerald-700'], ['অপেক্ষায়', $n('queued') + $n('sending'), 'text-amber-700'], ['ব্যর্থ / অনিশ্চিত', $n('failed') + $n('unknown'), 'text-rose-700'], ['ক্রেডিট', $campaign->credits, '']] as [$l, $v, $c])
-        <div class="bg-white rounded-xl shadow p-4"><div class="text-sm text-slate-500">{{ $l }}</div><div class="text-2xl font-bold {{ $c }}">{{ number_format($v) }}</div></div>
+    @foreach([['মোট নম্বর', $campaign->total, ''], ['পাঠানো হয়েছে', $n('sent'), 'text-emerald-700'], ['অপেক্ষায়', $n('queued') + $n('sending'), 'text-amber-700'], ['ব্যর্থ / অনিশ্চিত', $n('failed') + $n('unknown'), 'text-rose-700'], ['খরচ', \App\Services\Sms\SmsMoney::format($campaign->cost), '']] as [$l, $v, $c])
+        <div class="bg-white rounded-xl shadow p-4"><div class="text-sm text-slate-500">{{ $l }}</div><div class="text-2xl font-bold {{ $c }}">{{ is_int($v) ? number_format($v) : $v }}</div></div>
     @endforeach
 </div>
 <div class="bg-white rounded-xl shadow p-5 mb-6"><div class="text-sm text-slate-500 mb-1">মেসেজ</div><div class="whitespace-pre-line break-words">{{ $campaign->message }}</div></div>
@@ -30,10 +30,10 @@
         @foreach($counts as $s => $c)<a href="{{ request()->url() }}?status={{ $s }}" class="rounded-full px-3 py-1 {{ request('status') === $s ? 'bg-indigo-600 text-white' : 'bg-slate-100' }}">{{ \App\Models\SmsMessage::STATUSES[$s] ?? $s }} ({{ number_format($c) }})</a>@endforeach
     </div>
     <div class="overflow-x-auto"><table class="w-full text-sm">
-        <thead class="bg-slate-50 text-left"><tr><th class="p-3">নম্বর</th><th class="p-3">স্ট্যাটাস</th><th class="p-3">SMS</th><th class="p-3">ক্রেডিট</th><th class="p-3">সময়</th></tr></thead>
+        <thead class="bg-slate-50 text-left"><tr><th class="p-3">নম্বর</th><th class="p-3">স্ট্যাটাস</th><th class="p-3">SMS</th><th class="p-3">খরচ</th><th class="p-3">সময়</th></tr></thead>
         <tbody>@foreach($messages as $m)
-            <tr class="border-t"><td class="p-3 font-mono">{{ $m->phone }}</td><td class="p-3">@include('client.sms._status', ['s' => $m->status])@if($m->error)<div class="text-xs text-slate-500 mt-1 break-words max-w-md">{{ $admin ? $m->error : ($m->status === 'failed' ? 'গেটওয়ে গ্রহণ করেনি, ক্রেডিট ফেরত দেওয়া হয়েছে' : 'গেটওয়ের উত্তর পাওয়া যায়নি, SMS গিয়ে থাকতে পারে') }}</div>@endif</td>
-                <td class="p-3">{{ $m->parts }}</td><td class="p-3">{{ $m->credits }}</td><td class="p-3 whitespace-nowrap">{{ $m->attempted_at?->format('d M, h:i:s A') }}</td></tr>
+            <tr class="border-t"><td class="p-3 font-mono">{{ $m->phone }}</td><td class="p-3">@include('client.sms._status', ['s' => $m->status])@if($m->error)<div class="text-xs text-slate-500 mt-1 break-words max-w-md">{{ $admin ? $m->error : ($m->status === 'failed' ? 'গেটওয়ে গ্রহণ করেনি, টাকা ফেরত দেওয়া হয়েছে' : 'গেটওয়ের উত্তর পাওয়া যায়নি, SMS গিয়ে থাকতে পারে') }}</div>@endif</td>
+                <td class="p-3">{{ $m->parts }}</td><td class="p-3">{{ \App\Services\Sms\SmsMoney::format($m->cost) }}</td><td class="p-3 whitespace-nowrap">{{ $m->attempted_at?->format('d M, h:i:s A') }}</td></tr>
         @endforeach</tbody>
     </table></div>
     @if($messages->hasPages())<div class="p-4 border-t">{{ $messages->links() }}</div>@endif

@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Models\SmsCampaign;
 use App\Models\SmsGateway;
 use App\Models\SmsMessage;
+use App\Models\User;
 use App\Services\Billing;
 use App\Services\Sms\Gateways\SendResult;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,7 +24,7 @@ class SmsDispatcher
     /** Campaigns up to this size go out during the request, so a one-time code does not wait for cron. */
     public const INSTANT_LIMIT = 10;
 
-    public function __construct(private SmsCredits $credits, private Billing $billing) {}
+    public function __construct(private SmsWallet $wallet, private Billing $billing) {}
 
     /** Work through due campaigns in turn, so that a big one does not hold up the small ones. */
     public function run(int $seconds = 45): int
@@ -51,7 +52,7 @@ class SmsDispatcher
         }
     }
 
-    /** Stop a campaign and give back the credits of everything that has not gone out. */
+    /** Stop a campaign and give back the money for everything that has not gone out. */
     public function cancel(SmsCampaign $campaign): void
     {
         DB::transaction(function () use ($campaign) {
@@ -66,11 +67,11 @@ class SmsDispatcher
 
     private function cancelQueued(SmsCampaign $campaign): void
     {
-        $queued = $campaign->messages()->where('status', 'queued')->lockForUpdate()->get(['id', 'credits']);
+        $queued = $campaign->messages()->where('status', 'queued')->lockForUpdate()->get(['id', 'cost']);
         foreach ($queued->pluck('id')->chunk(500) as $ids) {
             SmsMessage::whereIn('id', $ids)->update(['status' => 'cancelled']);
         }
-        $this->credits->change($campaign->user, (int) $queued->sum('credits'), 'refund', "বাতিল: {$campaign->name}", ['campaign_id' => $campaign->id]);
+        $this->wallet->change($campaign->user, (int) $queued->sum('cost'), 'refund', "বাতিল: {$campaign->name}", ['campaign_id' => $campaign->id]);
     }
 
     /** @return int messages that got a final answer */
@@ -130,7 +131,10 @@ class SmsDispatcher
     {
         return DB::transaction(function () use ($campaign, $messages, $results) {
             $campaign = SmsCampaign::with('user')->lockForUpdate()->findOrFail($campaign->id);
+            // Same lock order as a transfer between the two accounts, so they cannot deadlock.
+            User::whereIn('id', array_filter([$campaign->user_id, $campaign->reseller_id]))->orderBy('id')->lockForUpdate()->get();
             $refund = 0;
+            $billedParts = 0;
             $handled = 0;
             foreach ($messages as $message) {
                 $result = $results[$message->id] ?? SendResult::unknown('গেটওয়ে থেকে উত্তর পাওয়া যায়নি');
@@ -144,10 +148,12 @@ class SmsDispatcher
                     'reference' => $result->reference !== null ? mb_substr($result->reference, 0, 100) : null,
                     'error' => $result->error !== null ? mb_substr($result->error, 0, 250) : null,
                 ]);
-                $refund += $result->status === 'failed' ? $message->credits : 0;
+                $refund += $result->status === 'failed' ? $message->cost : 0;
+                $billedParts += $result->status === 'failed' ? 0 : $message->parts;
                 $handled++;
             }
-            $this->credits->change($campaign->user, $refund, 'refund', "ব্যর্থ SMS: {$campaign->name}", ['campaign_id' => $campaign->id]);
+            $this->wallet->change($campaign->user, $refund, 'refund', "ব্যর্থ SMS: {$campaign->name}", ['campaign_id' => $campaign->id]);
+            $this->payMargin($campaign, $billedParts);
             if ($campaign->status === 'cancelled') {
                 $this->cancelQueued($campaign); // cancelled while this chunk was at the gateway
             }
@@ -183,10 +189,25 @@ class SmsDispatcher
             ->update(['status' => 'completed', 'completed_at' => now()]);
     }
 
+    /** Give the reseller the difference between their client's rate and their own, once an SMS is really used. */
+    private function payMargin(SmsCampaign $campaign, int $parts): void
+    {
+        if ($campaign->reseller) {
+            $this->wallet->change($campaign->reseller, $parts * $campaign->margin, 'margin', "{$campaign->user->name}: {$parts} SMS", ['campaign_id' => $campaign->id]);
+        }
+    }
+
     /** Messages left "sending" by a crashed run may have gone out, so they are closed rather than sent again. */
     private function settleAbandoned(): void
     {
-        SmsMessage::where('status', 'sending')->where('attempted_at', '<', now()->subMinutes(10))
-            ->update(['status' => 'unknown', 'error' => 'পাঠানোর মাঝখানে প্রসেস বন্ধ হয়ে গেছে']);
+        $stuck = fn () => SmsMessage::where('status', 'sending')->where('attempted_at', '<', now()->subMinutes(10));
+        foreach ($stuck()->distinct()->pluck('campaign_id') as $id) {
+            DB::transaction(function () use ($id, $stuck) {
+                $campaign = SmsCampaign::with('user', 'reseller')->lockForUpdate()->findOrFail($id);
+                $messages = $stuck()->where('campaign_id', $id)->lockForUpdate()->get(['id', 'parts']);
+                SmsMessage::whereIn('id', $messages->modelKeys())->update(['status' => 'unknown', 'error' => 'পাঠানোর মাঝখানে প্রসেস বন্ধ হয়ে গেছে']);
+                $this->payMargin($campaign, (int) $messages->sum('parts'));
+            });
+        }
     }
 }

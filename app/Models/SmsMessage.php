@@ -10,10 +10,10 @@ class SmsMessage extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['campaign_id', 'phone', 'body', 'parts', 'credits', 'status', 'reference', 'error', 'attempted_at'];
+    protected $fillable = ['campaign_id', 'phone', 'body', 'parts', 'cost', 'status', 'reference', 'error', 'attempted_at'];
 
     protected function casts(): array
     {
-        return ['attempted_at' => 'datetime', 'credits' => 'integer', 'parts' => 'integer'];
+        return ['attempted_at' => 'datetime', 'cost' => 'integer', 'parts' => 'integer'];
     }
 }

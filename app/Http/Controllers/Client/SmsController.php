@@ -3,12 +3,12 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Setting;
 use App\Models\SmsCampaign;
 use App\Models\SmsContact;
 use App\Models\SmsGateway;
 use App\Models\SmsGroup;
 use App\Models\SmsMessage;
-use App\Models\SmsPackage;
 use App\Models\SmsSenderId;
 use App\Models\SmsTemplate;
 use App\Models\SmsTransaction;
@@ -17,6 +17,8 @@ use App\Services\Sms\CampaignBuilder;
 use App\Services\Sms\PhoneNumber;
 use App\Services\Sms\SmsDispatcher;
 use App\Services\Sms\SmsException;
+use App\Services\Sms\SmsMoney;
+use App\Services\Sms\SmsRates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -54,7 +56,7 @@ class SmsController extends Controller
             'groups' => SmsGroup::where('user_id', $user->id)->withCount('contacts')->orderBy('name')->get(),
             'templates' => SmsTemplate::where('user_id', $user->id)->orderBy('name')->get(),
             'senders' => SmsSenderId::where('user_id', $user->id)->where('status', 'approved')->pluck('sender'),
-            'defaultRate' => CampaignBuilder::creditsPerPart(SmsGateway::default()?->default_sender),
+            'defaultMasking' => SmsRates::isMasking(SmsGateway::default()?->default_sender),
             'token' => (string) Str::uuid(),
         ]);
     }
@@ -95,7 +97,7 @@ class SmsController extends Controller
         $dispatcher->sendNowIfSmall($campaign);
         $note = $typed['invalid'] ? " {$typed['invalid']}টি ভুল নম্বর বাদ গেছে।" : '';
 
-        return redirect()->route('client.sms.campaigns.show', $campaign)->with('ok', "{$campaign->total}টি নম্বরের জন্য {$campaign->credits} ক্রেডিট কাটা হয়েছে।{$note}");
+        return redirect()->route('client.sms.campaigns.show', $campaign)->with('ok', "{$campaign->total}টি নম্বরের জন্য ".SmsMoney::format($campaign->cost)." কাটা হয়েছে।{$note}");
     }
 
     // ---------- Reports ----------
@@ -131,11 +133,11 @@ class SmsController extends Controller
         return response()->streamDownload(function () use ($campaign) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // lets Excel show Bangla
-            fputcsv($out, ['phone', 'message', 'parts', 'credits', 'status', 'time', 'error'], escape: '');
+            fputcsv($out, ['phone', 'message', 'parts', 'cost', 'status', 'time', 'error'], escape: '');
             foreach ($campaign->messages()->lazyById(1000) as $m) {
                 // A leading apostrophe stops a spreadsheet from running text as a formula.
                 $body = preg_match('/^[=+\-@\t]/', $m->body) ? "'".$m->body : $m->body;
-                fputcsv($out, [$m->phone, $body, $m->parts, $m->credits, $m->status, $m->attempted_at?->format('Y-m-d H:i:s'), $m->error], escape: '');
+                fputcsv($out, [$m->phone, $body, $m->parts, SmsMoney::toTaka($m->cost), $m->status, $m->attempted_at?->format('Y-m-d H:i:s'), $m->error], escape: '');
             }
             fclose($out);
         }, "sms-report-{$campaign->id}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -150,7 +152,7 @@ class SmsController extends Controller
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'ক্যাম্পেইন বাতিল হয়েছে। যেগুলো পাঠানো হয়নি সেগুলোর ক্রেডিট ফেরত গেছে।');
+        return back()->with('ok', 'ক্যাম্পেইন বাতিল হয়েছে। যেগুলো পাঠানো হয়নি সেগুলোর টাকা ফেরত গেছে।');
     }
 
     // ---------- Templates ----------
@@ -195,23 +197,19 @@ class SmsController extends Controller
         return back()->with('ok', 'আবেদন জমা হয়েছে। অনুমোদন হলে SMS পাঠানোর পেজে দেখা যাবে।');
     }
 
-    // ---------- Buying ----------
-    public function packages(Request $request): View
+    // ---------- Balance ----------
+    public function topup(Request $request): View
     {
-        $user = $request->user();
-
-        return view('client.sms.packages', [
-            'user' => $user->load('smsParent'),
-            'packages' => $user->sms_parent_id ? collect() : SmsPackage::where('active', true)->where('audience', $user->sms_role)->orderBy('sort')->orderBy('credits')->get(),
-        ]);
+        return view('client.sms.topup', ['user' => $request->user()->load('smsParent')]);
     }
 
-    public function buy(Request $request, SmsPackage $package, Billing $billing): RedirectResponse
+    public function topupOrder(Request $request, Billing $billing): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($package->active && $package->audience === $user->sms_role && ! $user->sms_parent_id, 404);
+        abort_if($user->sms_parent_id !== null, 404); // their reseller gives them balance
+        $data = $request->validate(['amount' => ['required', 'integer', 'min:'.(int) Setting::get('sms_min_topup'), 'max:1000000']]);
 
-        return redirect()->route('client.invoices.show', $billing->orderSmsPackage($user, $package))->with('ok', 'ইনভয়েস তৈরি হয়েছে। পেমেন্ট হলেই ক্রেডিট যোগ হবে।');
+        return redirect()->route('client.invoices.show', $billing->orderSmsTopup($user, (float) $data['amount']))->with('ok', 'ইনভয়েস তৈরি হয়েছে। পেমেন্ট হলেই ব্যালান্সে টাকা যোগ হবে।');
     }
 
     // ---------- API ----------

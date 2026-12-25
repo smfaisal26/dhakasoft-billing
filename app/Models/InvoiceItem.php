@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceItem extends Model
 {
-    protected $fillable = ['invoice_id', 'service_id', 'domain_id', 'domain_action', 'domain_years', 'description', 'amount', 'period_start', 'period_end', 'sms_package_id', 'sms_credits'];
+    protected $fillable = ['invoice_id', 'service_id', 'domain_id', 'domain_action', 'domain_years', 'description', 'amount', 'period_start', 'period_end', 'sms_topup'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'period_start' => 'date', 'period_end' => 'date', 'sms_credits' => 'integer'];
+        return ['amount' => 'decimal:2', 'period_start' => 'date', 'period_end' => 'date', 'sms_topup' => 'boolean'];
     }
 
     public function invoice(): BelongsTo

@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\SmsCampaign;
+use App\Models\SmsMessage;
 use App\Services\Sms\CampaignBuilder;
 use App\Services\Sms\PhoneNumber;
 use App\Services\Sms\SmsDispatcher;
 use App\Services\Sms\SmsException;
+use App\Services\Sms\SmsMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -45,14 +47,14 @@ class SmsController extends Controller
             'id' => $campaign->id,
             'recipients' => $campaign->total,
             'invalid' => $list['invalid'],
-            'credits' => $campaign->credits,
-            'balance' => $request->user()->fresh()->sms_balance,
+            'cost' => SmsMoney::toTaka($campaign->cost),
+            'balance' => SmsMoney::toTaka($request->user()->fresh()->sms_balance),
         ]);
     }
 
     public function balance(Request $request): JsonResponse
     {
-        return response()->json(['success' => true, 'balance' => $request->user()->sms_balance]);
+        return response()->json(['success' => true, 'balance' => SmsMoney::toTaka($request->user()->sms_balance)]);
     }
 
     public function report(Request $request, int $campaign): JsonResponse
@@ -63,7 +65,8 @@ class SmsController extends Controller
             'success' => true,
             'id' => $campaign->id,
             'status' => $campaign->status,
-            'messages' => $campaign->messages()->orderBy('id')->paginate(500, ['phone', 'status', 'credits', 'error'])->items(),
+            'messages' => $campaign->messages()->orderBy('id')->paginate(500, ['phone', 'status', 'cost', 'error'])
+                ->through(fn (SmsMessage $m) => ['phone' => $m->phone, 'status' => $m->status, 'cost' => SmsMoney::toTaka($m->cost), 'error' => $m->error])->items(),
         ]);
     }
 }

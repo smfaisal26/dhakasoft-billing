@@ -16,6 +16,8 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'role', 'phone', 'company', 'address', 'status'];
 
+    protected $attributes = ['sms_role' => 'client', 'sms_balance' => 0, 'sms_active' => true];
+
     protected $hidden = ['password', 'remember_token', 'sms_api_key_hash'];
 
     protected function casts(): array
@@ -24,6 +26,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'sms_balance' => 'integer',
+            'sms_rate' => 'integer',
+            'sms_masking_rate' => 'integer',
             'sms_active' => 'boolean',
         ];
     }

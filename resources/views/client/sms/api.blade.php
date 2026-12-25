@@ -23,7 +23,8 @@
     <div class="overflow-x-auto"><table class="w-full text-sm"><tbody>
         @foreach(['to' => 'নম্বর, একাধিক হলে কমা দিয়ে (আবশ্যক)', 'message' => 'মেসেজ (আবশ্যক)', 'sender_id' => 'অনুমোদিত Sender ID (ঐচ্ছিক)', 'type' => 'transactional বা promotional (ঐচ্ছিক, না দিলে transactional)', 'schedule' => '2026-12-31 10:00 এর মতো, ঢাকা সময় (ঐচ্ছিক)'] as $k => $l)<tr class="border-t"><td class="p-2 font-mono">{{ $k }}</td><td class="p-2">{{ $l }}</td></tr>@endforeach
     </tbody></table></div>
-    <pre class="bg-slate-100 rounded-lg p-4 text-sm overflow-x-auto">{"success": true, "id": 12, "recipients": 2, "invalid": 0, "credits": 2, "balance": 998}</pre>
+    <pre class="bg-slate-100 rounded-lg p-4 text-sm overflow-x-auto">{"success": true, "id": 12, "recipients": 2, "invalid": 0, "cost": 0.8, "balance": 499.2}</pre>
+    <p class="text-sm text-slate-500">cost আর balance টাকায়।</p>
     <h2 class="font-semibold">ব্যালান্স ও রিপোর্ট</h2>
     <pre class="bg-slate-900 text-slate-100 rounded-lg p-4 text-sm overflow-x-auto">GET {{ route('api.sms.balance') }}
 GET {{ url('/api/v1/sms/report') }}/{id}</pre>

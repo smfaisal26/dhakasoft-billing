@@ -6,12 +6,17 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Balances, rates and costs are whole numbers of 1/10000 taka (see App\Services\Sms\SmsMoney).
+     */
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
             $table->string('sms_role', 10)->default('client'); // client | reseller
             $table->foreignId('sms_parent_id')->nullable()->constrained('users')->nullOnDelete(); // the reseller who owns this account
-            $table->unsignedBigInteger('sms_balance')->default(0); // SMS credits
+            $table->unsignedBigInteger('sms_balance')->default(0);
+            $table->unsignedInteger('sms_rate')->nullable(); // per SMS; null = default for the role
+            $table->unsignedInteger('sms_masking_rate')->nullable(); // per SMS from a brand name
             $table->boolean('sms_active')->default(true);
             $table->string('sms_api_key_hash', 64)->nullable()->unique();
             $table->string('sms_api_key_hint', 10)->nullable();
@@ -26,17 +31,6 @@ return new class extends Migration
             $table->boolean('is_default')->default(false);
             $table->boolean('active')->default(true);
             $table->string('paused_reason')->nullable();
-            $table->timestamps();
-        });
-
-        Schema::create('sms_packages', function (Blueprint $table) {
-            $table->id();
-            $table->string('name', 100);
-            $table->string('audience', 10)->default('client'); // client | reseller
-            $table->unsignedInteger('credits');
-            $table->decimal('price', 12, 2);
-            $table->boolean('active')->default(true);
-            $table->unsignedInteger('sort')->default(0);
             $table->timestamps();
         });
 
@@ -88,7 +82,9 @@ return new class extends Migration
             $table->text('message');
             $table->string('status', 10)->default('pending'); // pending | sending | completed | cancelled
             $table->unsignedInteger('total')->default(0);
-            $table->unsignedInteger('credits')->default(0);
+            $table->unsignedBigInteger('cost')->default(0);
+            $table->foreignId('reseller_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->unsignedInteger('margin')->default(0); // what the reseller earns per SMS part
             $table->timestamp('scheduled_at')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
@@ -102,7 +98,7 @@ return new class extends Migration
             $table->string('phone', 15);
             $table->text('body');
             $table->unsignedSmallInteger('parts');
-            $table->unsignedSmallInteger('credits');
+            $table->unsignedInteger('cost');
             $table->string('status', 10)->default('queued'); // queued | sending | sent | failed | unknown | cancelled
             $table->string('reference', 100)->nullable();
             $table->string('error')->nullable();
@@ -114,8 +110,8 @@ return new class extends Migration
         Schema::create('sms_transactions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->string('type', 15); // purchase | send | refund | transfer | adjust
-            $table->bigInteger('credits'); // negative when credits leave the account
+            $table->string('type', 15); // topup | send | refund | transfer | margin | adjust
+            $table->bigInteger('amount'); // negative when money leaves the account
             $table->unsignedBigInteger('balance_after');
             $table->string('description');
             $table->foreignId('campaign_id')->nullable()->constrained('sms_campaigns')->nullOnDelete();
@@ -132,24 +128,22 @@ return new class extends Migration
         });
 
         Schema::table('invoice_items', function (Blueprint $table) {
-            $table->foreignId('sms_package_id')->nullable()->constrained('sms_packages')->nullOnDelete();
-            $table->unsignedInteger('sms_credits')->nullable(); // credits promised at the time of the order
+            $table->boolean('sms_topup')->default(false); // adds its amount to the client's SMS balance when paid
         });
     }
 
     public function down(): void
     {
         Schema::table('invoice_items', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('sms_package_id');
-            $table->dropColumn('sms_credits');
+            $table->dropColumn('sms_topup');
         });
-        foreach (['sms_blocks', 'sms_transactions', 'sms_messages', 'sms_campaigns', 'sms_templates', 'sms_contacts', 'sms_groups', 'sms_sender_ids', 'sms_packages', 'sms_gateways'] as $t) {
+        foreach (['sms_blocks', 'sms_transactions', 'sms_messages', 'sms_campaigns', 'sms_templates', 'sms_contacts', 'sms_groups', 'sms_sender_ids', 'sms_gateways'] as $t) {
             Schema::dropIfExists($t);
         }
         Schema::table('users', function (Blueprint $table) {
             $table->dropConstrainedForeignId('sms_parent_id');
             $table->dropUnique(['sms_api_key_hash']);
-            $table->dropColumn(['sms_role', 'sms_balance', 'sms_active', 'sms_api_key_hash', 'sms_api_key_hint']);
+            $table->dropColumn(['sms_role', 'sms_balance', 'sms_rate', 'sms_masking_rate', 'sms_active', 'sms_api_key_hash', 'sms_api_key_hint']);
         });
     }
 };

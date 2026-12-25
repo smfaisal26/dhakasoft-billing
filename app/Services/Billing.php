@@ -9,12 +9,11 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Setting;
-use App\Models\SmsPackage;
 use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Registrars\DomainManager;
-use App\Services\Sms\SmsCredits;
+use App\Services\Sms\SmsWallet;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +21,7 @@ use Illuminate\Support\Facades\Mail;
 
 class Billing
 {
-    public function __construct(private Provisioner $provisioner, private DomainManager $domains, private SmsCredits $smsCredits) {}
+    public function __construct(private Provisioner $provisioner, private DomainManager $domains, private SmsWallet $smsWallet) {}
 
     public static function money(float|string|null $amount): string
     {
@@ -140,18 +139,13 @@ class Billing
         return $this->settleIfFree($invoice);
     }
 
-    /** Invoice for an SMS package. The credits are added when it is paid. */
-    public function orderSmsPackage(User $user, SmsPackage $package): Invoice
+    /** Invoice that adds money to the client's SMS balance when it is paid. */
+    public function orderSmsTopup(User $user, float $amount): Invoice
     {
-        $open = Invoice::where('user_id', $user->id)->where('status', 'unpaid')
-            ->whereHas('items', fn ($q) => $q->where('sms_package_id', $package->id)->where('sms_credits', $package->credits)->where('amount', $package->price))->first();
+        $open = Invoice::where('user_id', $user->id)->where('status', 'unpaid')->where('total', $amount)
+            ->whereHas('items', fn ($q) => $q->where('sms_topup', true))->first();
 
-        return $open ?? $this->settleIfFree($this->createInvoice($user, [[
-            'sms_package_id' => $package->id,
-            'sms_credits' => $package->credits,
-            'description' => "Bulk SMS - {$package->name} (".number_format($package->credits).' SMS)',
-            'amount' => $package->price,
-        ]], Carbon::today()));
+        return $open ?? $this->createInvoice($user, [['sms_topup' => true, 'description' => 'Bulk SMS balance', 'amount' => $amount]], Carbon::today());
     }
 
     /** @param array<int, array<string, mixed>> $items */
@@ -235,8 +229,8 @@ class Billing
                 $service->update($updates);
             }
 
-            foreach ($invoice->items()->whereNotNull('sms_credits')->get() as $item) {
-                $this->smsCredits->applyPurchase($item, $invoice->user, $invoice->number);
+            foreach ($invoice->items()->where('sms_topup', true)->get() as $item) {
+                $this->smsWallet->applyTopup($item, $invoice->user, $invoice->number);
             }
 
             return true;
