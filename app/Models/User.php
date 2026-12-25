@@ -29,6 +29,7 @@ class User extends Authenticatable
             'sms_rate' => 'integer',
             'sms_masking_rate' => 'integer',
             'sms_active' => 'boolean',
+            'sms_menu' => 'boolean',
         ];
     }
 
@@ -40,6 +41,15 @@ class User extends Authenticatable
     public function canUseSms(): bool
     {
         return $this->sms_active && $this->status === 'active' && ($this->smsParent === null || $this->smsParent->canUseSms());
+    }
+
+    /**
+     * Whether BULK SMS is open to this account. The admin's choice for the account wins, then the one for its
+     * reseller, then the general setting.
+     */
+    public function hasSmsMenu(): bool
+    {
+        return $this->isAdmin() || ($this->sms_menu ?? $this->smsParent?->hasSmsMenu() ?? Setting::get('sms_enabled') === '1');
     }
 
     public function isSmsReseller(): bool

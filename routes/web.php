@@ -160,6 +160,7 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
         Route::get('/customers', [SA::class, 'customers'])->name('customers');
         Route::get('/customers/{user}', [SA::class, 'customer'])->name('customers.show');
         Route::post('/customers/{user}', [SA::class, 'customerUpdate'])->name('customers.update');
+        Route::post('/customers/{user}/menu', [SA::class, 'customerMenu'])->name('customers.menu');
         Route::post('/customers/{user}/balance', [SA::class, 'customerBalance'])->name('customers.balance');
         Route::get('/senders', [SA::class, 'senders'])->name('senders');
         Route::post('/senders/{sender}', [SA::class, 'senderUpdate'])->name('senders.update');

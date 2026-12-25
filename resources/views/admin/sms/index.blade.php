@@ -5,7 +5,7 @@
 @if(! $gateway)<a href="{{ route('admin.sms.gateways.create') }}" class="block bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">⚠️ কোনো SMS গেটওয়ে বসানো নেই, তাই SMS যাবে না। API বসাতে এখানে চাপুন &rarr;</a>
 @elseif($gateway->driver === 'test')<div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">⚠️ এখন টেস্ট মোড চলছে। টাকা কাটবে, কিন্তু আসল SMS যাবে না।</div>@endif
 @foreach($paused as $g)<a href="{{ route('admin.sms.gateways') }}" class="block bg-rose-50 border border-rose-200 rounded-xl p-4 mb-4">⛔ {{ $g->name }} থেমে আছে: {{ $g->paused_reason }} &rarr;</a>@endforeach
-@if(\App\Models\Setting::get('sms_enabled') !== '1')<a href="{{ route('admin.sms.settings') }}" class="block bg-sky-50 border border-sky-200 rounded-xl p-4 mb-4">ক্লায়েন্টরা এখনো BULK SMS মেনু দেখছে না। প্রস্তুত হলে সেটিংস থেকে চালু করুন &rarr;</a>@endif
+@if(\App\Models\Setting::get('sms_enabled') !== '1')<a href="{{ route('admin.sms.settings') }}" class="block bg-sky-50 border border-sky-200 rounded-xl p-4 mb-4">BULK SMS মেনু এখনো সবার জন্য চালু নেই। প্রস্তুত হলে সেটিংস থেকে চালু করুন &rarr;</a>@endif
 @if(! \App\Services\Sms\SmsRates::default('client', false) || ! \App\Services\Sms\SmsRates::default('reseller', false))<a href="{{ route('admin.sms.settings') }}" class="block bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">⚠️ ক্লায়েন্ট বা রিসেলারের SMS রেট বসানো নেই। রেট না বসালে SMS পাঠানো যাবে না &rarr;</a>@endif
 @if($stats['pending_senders'])<a href="{{ route('admin.sms.senders') }}" class="block bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">{{ $stats['pending_senders'] }}টি Sender ID অনুমোদনের অপেক্ষায় &rarr;</a>@endif
 <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 my-6">

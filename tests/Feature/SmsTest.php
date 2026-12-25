@@ -157,10 +157,14 @@ class SmsTest extends TestCase
         $this->send(['message' => str_repeat('ক', 71)]);
         $this->assertBalance(9.25, $this->client);
 
-        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'sms_active' => 1, 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'own', 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
         $this->client->refresh();
         $this->send();
         $this->assertBalance(9, $this->client);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'own', 'sms_rate' => ''])->assertSessionHasErrors('sms_rate');
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $this->client), ['sms_role' => 'client', 'rate_mode' => 'default', 'sms_rate' => '0.25'])->assertSessionHasNoErrors();
+        $this->assertNull($this->client->fresh()->sms_rate);
     }
 
     public function test_nothing_is_sent_before_a_rate_is_set(): void
@@ -443,6 +447,46 @@ class SmsTest extends TestCase
         $this->actingAs($this->admin())->get(route('client.sms.index'))->assertOk();
     }
 
+    public function test_admin_gives_or_hides_the_menu_per_client(): void
+    {
+        $key = 'sms_test_key';
+        $this->client->forceFill(['sms_api_key_hash' => hash('sha256', $key)])->save();
+        $other = $this->makeUser('Other', 0);
+        Setting::put(['sms_enabled' => '0']);
+
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.menu', $this->client), ['menu' => 'on'])->assertSessionHas('ok');
+        $this->actingAs($this->client->fresh())->get(route('client.sms.index'))->assertOk();
+        $this->actingAs($other)->get(route('client.sms.index'))->assertNotFound();
+
+        Setting::put(['sms_enabled' => '1']);
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.menu', $this->client), ['menu' => 'off'])->assertSessionHas('ok');
+        $this->actingAs($this->client->fresh())->get(route('client.dashboard'))->assertOk()->assertDontSee(route('client.sms.index'));
+        $this->actingAs($this->client->fresh())->get(route('client.sms.index'))->assertNotFound();
+        $this->withToken($key)->getJson(route('api.sms.balance'))->assertForbidden();
+        $this->actingAs($other)->get(route('client.sms.index'))->assertOk();
+    }
+
+    public function test_clients_of_a_reseller_follow_the_resellers_menu(): void
+    {
+        Setting::put(['sms_enabled' => '0']);
+        $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller', 'sms_menu' => true]);
+        $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
+
+        $this->assertTrue($this->client->fresh()->hasSmsMenu());
+    }
+
+    public function test_admin_adds_and_refunds_balance(): void
+    {
+        $url = route('admin.sms.customers.balance', $this->client);
+
+        $this->actingAs($this->admin())->post($url, ['amount' => 500, 'direction' => 'add'])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post($url, ['amount' => 200, 'direction' => 'take'])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post($url, ['amount' => 301, 'direction' => 'take'])->assertSessionHas('err');
+
+        $this->assertBalance(300, $this->client);
+        $this->assertSame(['ব্যালান্স যোগ', 'ব্যালান্স রিফান্ড'], SmsTransaction::orderBy('id')->pluck('description')->all());
+    }
+
     public function test_admin_sets_up_gateway_with_only_key_senders_and_pasted_url(): void
     {
         Http::fake(['https://smsapi.fastsmsbd.com/*' => Http::response(['response' => [['status' => 0, 'id' => 296334, 'msisdn' => '8801711111111']]])]);
@@ -526,7 +570,7 @@ class SmsTest extends TestCase
         $reseller = $this->makeUser('Seller', 0, ['sms_role' => 'reseller']);
         $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
 
-        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $reseller), ['sms_role' => 'client', 'sms_active' => 1])->assertSessionHas('ok');
+        $this->actingAs($this->admin())->post(route('admin.sms.customers.update', $reseller), ['sms_role' => 'client', 'rate_mode' => 'default'])->assertSessionHas('ok');
 
         $this->assertNull($this->client->fresh()->sms_parent_id);
     }

@@ -4,7 +4,7 @@
 @php($get = fn ($k) => old($k, \App\Models\Setting::get($k)))
 <div class="max-w-xl mx-auto bg-white rounded-xl shadow p-8"><h1 class="text-2xl font-bold mb-6">SMS রেট ও সেটিংস</h1>
 <form method="POST" class="space-y-5">@csrf
-    <label class="flex items-start gap-2 bg-slate-50 rounded-lg p-4"><input type="checkbox" name="sms_enabled" value="1" class="mt-1" @checked($get('sms_enabled') === '1')><span><b>ক্লায়েন্ট ও রিসেলারদের জন্য চালু</b><span class="block text-xs text-slate-500">বন্ধ থাকলে BULK SMS মেনু শুধু অ্যাডমিন দেখবে, API-ও বন্ধ থাকবে।</span></span></label>
+    <label class="flex items-start gap-2 bg-slate-50 rounded-lg p-4"><input type="checkbox" name="sms_enabled" value="1" class="mt-1" @checked($get('sms_enabled') === '1')><span><b>সব ক্লায়েন্ট ও রিসেলার BULK SMS মেনু পাবে</b><span class="block text-xs text-slate-500">কোনো ক্লায়েন্টের জন্য আলাদা করে মেনু দিতে বা বন্ধ করতে তার কাস্টমার পেজে যান।</span></span></label>
     <fieldset class="border rounded-lg p-4"><legend class="font-semibold px-1">প্রতি SMS-এর রেট (টাকা)</legend>
         <div class="grid grid-cols-2 gap-3">@foreach(['sms_rate_client' => 'ক্লায়েন্ট', 'sms_rate_client_masking' => 'ক্লায়েন্ট, ব্র্যান্ড নামে', 'sms_rate_reseller' => 'রিসেলার', 'sms_rate_reseller_masking' => 'রিসেলার, ব্র্যান্ড নামে'] as $k => $l)<div><label for="{{ $k }}" class="block text-sm mb-1">{{ $l }}</label><input id="{{ $k }}" type="number" step="0.0001" min="0" name="{{ $k }}" value="{{ $get($k) }}" placeholder="0.00" class="w-full border rounded-lg px-3 py-2"></div>@endforeach</div>
         <p class="text-xs text-slate-500 mt-2">রেট খালি থাকলে ওই ধরনের SMS পাঠানো যাবে না। কারও জন্য আলাদা রেট দিতে চাইলে তার কাস্টমার পেজে বসান।</p></fieldset>

@@ -100,35 +100,51 @@ class SmsController extends Controller
 
     public function customerUpdate(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validate(['sms_role' => 'required|in:client,reseller', 'sms_rate' => self::RATE_RULE, 'sms_masking_rate' => self::RATE_RULE]);
+        $request->validate([
+            'sms_role' => 'required|in:client,reseller',
+            'rate_mode' => 'required|in:default,own',
+            'sms_rate' => ['exclude_if:rate_mode,default', 'required', ...explode('|', self::RATE_RULE)],
+            'sms_masking_rate' => self::RATE_RULE,
+        ], ['sms_rate.required' => 'আলাদা রেট দিতে চাইলে প্রতি SMS-এর রেট লিখুন।']);
+        $data = ['sms_role' => $request->input('sms_role')];
         foreach (['sms_rate', 'sms_masking_rate'] as $rate) {
-            $data[$rate] = isset($data[$rate]) ? SmsMoney::toUnits($data[$rate]) : null;
+            $data[$rate] = $request->input('rate_mode') === 'own' && $request->filled($rate) ? SmsMoney::toUnits($request->input($rate)) : null;
         }
-        DB::transaction(function () use ($request, $user, $data) {
+        DB::transaction(function () use ($user, $data) {
             if ($user->sms_role === 'reseller' && $data['sms_role'] === 'client') {
                 $user->smsClients()->update(['sms_parent_id' => null]); // they become direct clients
             }
-            $user->forceFill($data + ['sms_active' => $request->boolean('sms_active')]);
+            $user->forceFill($data);
             if ($data['sms_role'] === 'reseller') {
                 $user->forceFill(['sms_parent_id' => null]); // a reseller cannot sit under another reseller
             }
             $user->save();
         });
 
-        return back()->with('ok', 'অ্যাকাউন্ট আপডেট হয়েছে।');
+        return back()->with('ok', 'রেট সেভ হয়েছে।');
+    }
+
+    /** Give or hide BULK SMS for one account, or let it follow the general setting. */
+    public function customerMenu(Request $request, User $user): RedirectResponse
+    {
+        $menu = $request->validate(['menu' => 'required|in:default,on,off'])['menu'];
+        $user->forceFill(['sms_menu' => $menu === 'default' ? null : $menu === 'on'] + ($menu === 'on' ? ['sms_active' => true] : []))->save();
+
+        return back()->with('ok', $user->hasSmsMenu() ? "{$user->name} এখন BULK SMS মেনু পাবে।" : "{$user->name} এখন BULK SMS মেনু পাবে না।");
     }
 
     public function customerBalance(Request $request, User $user, SmsWallet $wallet): RedirectResponse
     {
         $data = $request->validate(['amount' => 'required|numeric|decimal:0,2|between:0.01,10000000', 'direction' => 'required|in:add,take', 'note' => 'nullable|string|max:150']);
         $amount = SmsMoney::toUnits($data['amount']);
+        $add = $data['direction'] === 'add';
         try {
-            $wallet->change($user, $data['direction'] === 'add' ? $amount : -$amount, 'adjust', $data['note'] ?? 'অ্যাডমিন');
+            $wallet->change($user, $add ? $amount : -$amount, 'adjust', $data['note'] ?? ($add ? 'ব্যালান্স যোগ' : 'ব্যালান্স রিফান্ড'));
         } catch (SmsException $e) {
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', 'ব্যালান্স আপডেট হয়েছে।');
+        return back()->with('ok', SmsMoney::format($amount).($add ? ' যোগ হয়েছে।' : ' রিফান্ড হয়েছে।').' এখন ব্যালান্স '.SmsMoney::format($user->sms_balance).'।');
     }
 
     // ---------- Sender IDs ----------
