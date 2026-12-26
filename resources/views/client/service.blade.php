@@ -18,7 +18,7 @@
                 @if($service->server->nameserver1)<div><span class="text-slate-500">নেমসার্ভার:</span> {{ $service->server->nameserver1 }}, {{ $service->server->nameserver2 }}</div>@endif
             </div>
         @endif
-        <a href="{{ route('client.tickets.create', ['service' => $service->id]) }}" class="inline-block mt-4 text-indigo-600">এই সার্ভিস নিয়ে সাপোর্ট টিকেট খুলুন &rarr;</a>
+        @if(auth()->user()->hasMenu('tickets'))<a href="{{ route('client.tickets.create', ['service' => $service->id]) }}" class="inline-block mt-4 text-indigo-600">এই সার্ভিস নিয়ে সাপোর্ট টিকেট খুলুন &rarr;</a>@endif
     </div>
     <div class="bg-white rounded-xl shadow p-6">
         <h2 class="font-semibold mb-3">ইনভয়েস</h2>

@@ -37,6 +37,7 @@ class Setting extends Model
         'rocket_manual_type' => 'personal',
         'bank_details' => '',
         'manual_payment_instructions' => 'টাকা পাঠানোর পর Transaction ID আর যে নম্বর থেকে পাঠিয়েছেন সেটা নিচের ফর্মে দিন। যাচাই হলেই সার্ভিস চালু হবে।',
+        'client_hidden_menus' => '[]',
         'sms_enabled' => '0',
         'sms_rate_client' => '',
         'sms_rate_client_masking' => '',

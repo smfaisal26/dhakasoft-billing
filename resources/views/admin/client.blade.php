@@ -21,7 +21,8 @@
             @forelse($client->tickets as $t)<a href="{{ route('admin.tickets.show', $t) }}" class="flex justify-between py-2 border-t text-sm"><span>#{{ $t->id }} {{ $t->subject }}</span>@include('partials.status', ['s' => $t->status])</a>@empty<p class="text-sm text-slate-500">নেই</p>@endforelse
         </div>
     </div>
-    <div class="bg-white rounded-xl shadow p-6 h-fit">
+    <div class="space-y-6">
+    <div class="bg-white rounded-xl shadow p-6">
         <h3 class="font-semibold mb-3">নতুন অর্ডার দিন</h3>
         <form method="POST" action="{{ route('admin.clients.services.store', $client) }}" class="space-y-3">@csrf
             <select name="product_id" class="w-full border rounded-lg px-3 py-2">@foreach($products as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select>
@@ -29,6 +30,16 @@
             <input name="domain" placeholder="ডোমেইন (ঐচ্ছিক)" class="w-full border rounded-lg px-3 py-2">
             <button class="w-full bg-indigo-600 text-white rounded-lg py-2 font-semibold">অর্ডার + ইনভয়েস</button>
         </form>
+    </div>
+    <form id="menus" method="POST" action="{{ route('admin.clients.menus', $client) }}" class="bg-white rounded-xl shadow p-6 space-y-3 scroll-mt-20">@csrf
+        <h3 class="font-semibold">এই কাস্টমার যে মেনু পাবে</h3>
+        <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="default" @checked(! $client->hasOwnMenus())><span>সবার জন্য যে মেনু (<a href="{{ route('admin.menus') }}" class="text-indigo-600">দেখুন</a>)</span></label>
+        <label class="flex items-center gap-2 text-sm"><input type="radio" name="mode" value="own" @checked($client->hasOwnMenus())> আলাদা করে সিলেক্ট করব</label>
+        <fieldset id="menu-list" class="space-y-2 disabled:opacity-50" @disabled(! $client->hasOwnMenus())>@include('admin._menu_checkboxes', ['shown' => fn (string $key): bool => $client->hasMenu($key)])</fieldset>
+        <button class="w-full bg-indigo-600 text-white rounded-lg py-2 font-semibold">মেনু সেভ</button>
+        <p class="text-xs text-slate-500">ইনভয়েস মেনু বন্ধ থাকলেও বকেয়া ইনভয়েস ড্যাশবোর্ড থেকে পে করা যাবে।</p>
+    </form>
+    <script>document.querySelectorAll('#menus [name=mode]').forEach(el => el.addEventListener('change', () => { document.getElementById('menu-list').disabled = el.value !== 'own'; }));</script>
     </div>
 </div>
 @endsection
