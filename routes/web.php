@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\ServerController as S;
@@ -15,11 +16,12 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PaymentController as P;
 use App\Http\Controllers\TicketController as T;
 use App\Http\Middleware\AdminOnly;
+use App\Http\Middleware\ClientMenuAccess;
 use App\Http\Middleware\SmsAccess;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware('throttle:30,1');
+Route::get('/', [HomeController::class, 'index'])->name('home')->middleware(ClientMenuAccess::class);
+Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -34,10 +36,10 @@ Route::get('/pay/bkash/callback', [P::class, 'bkashCallback'])->name('pay.bkash.
 Route::match(['get', 'post'], '/pay/sslcommerz/return', [P::class, 'sslReturn'])->name('pay.ssl.return');
 Route::post('/pay/sslcommerz/ipn', [P::class, 'sslIpn'])->name('pay.ssl.ipn');
 
-Route::middleware('auth')->prefix('client')->name('client.')->group(function () {
+Route::middleware(['auth', ClientMenuAccess::class])->prefix('client')->name('client.')->group(function () {
     Route::get('/', [C::class, 'dashboard'])->name('dashboard');
     Route::get('/order/{product}', [C::class, 'orderForm'])->name('order');
-    Route::post('/order/{product}', [C::class, 'placeOrder']);
+    Route::post('/order/{product}', [C::class, 'placeOrder'])->name('order.store');
     Route::post('/domains/order', [D::class, 'order'])->name('domains.order')->middleware('throttle:10,1');
     Route::get('/domains', [D::class, 'index'])->name('domains');
     Route::get('/domains/{domain}', [D::class, 'show'])->name('domains.show');
@@ -106,6 +108,9 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/clients/{user}/edit', [A::class, 'clientForm'])->name('clients.edit');
     Route::post('/clients/{user}', [A::class, 'clientSave'])->name('clients.update');
     Route::post('/clients/{user}/services', [A::class, 'serviceCreate'])->name('clients.services.store');
+    Route::post('/clients/{user}/menus', [CM::class, 'update'])->name('clients.menus');
+    Route::get('/menus', [CM::class, 'index'])->name('menus');
+    Route::post('/menus', [CM::class, 'saveDefaults'])->name('menus.defaults');
     Route::get('/products', [A::class, 'products'])->name('products');
     Route::get('/products/new', [A::class, 'productForm'])->name('products.create');
     Route::post('/products', [A::class, 'productSave'])->name('products.store');

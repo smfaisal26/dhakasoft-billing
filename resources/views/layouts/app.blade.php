@@ -15,8 +15,9 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
 @php($menu = ! auth()->check() ? [] : ($admin
-    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
-    : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'client.services' => ['আমার সার্ভিস', '🖥️'], 'client.domains' => ['আমার ডোমেইন', '🌐'], 'client.invoices' => ['ইনভয়েস', '🧾'], 'client.tickets' => ['সাপোর্ট', '💬'], 'home' => ['নতুন অর্ডার', '🛒'], 'domains.search' => ['ডোমেইন খুঁজুন', '🔎']]))
+    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
+    : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
+@php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))
 @php($smsMenu = ! $menu ? [] : ($admin
     ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'রেট ও সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
     : (! auth()->user()->hasSmsMenu() ? [] : array_filter(['client.sms.index' => 'ওভারভিউ', 'client.sms.compose' => 'SMS পাঠান', 'client.sms.campaigns' => 'রিপোর্ট', 'client.sms.groups' => 'কন্টাক্ট গ্রুপ', 'client.sms.templates' => 'টেমপ্লেট', 'client.sms.senders' => 'Sender ID', 'client.sms.topup' => 'টাকা যোগ করুন', 'client.sms.reseller' => auth()->user()->isSmsReseller() ? 'আমার ক্লায়েন্ট (রিসেলার)' : null, 'client.sms.api' => 'ডেভেলপার API']))))
@@ -30,7 +31,7 @@
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
         @endif
-        <a href="{{ route('home') }}" class="font-bold text-lg whitespace-nowrap">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
+        <a href="{{ $homeUrl }}" class="font-bold text-lg whitespace-nowrap">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
         <div class="flex items-center gap-3 text-sm ml-auto">
             @guest
                 <a href="{{ route('login') }}">লগইন</a>
@@ -44,7 +45,7 @@
 <aside id="drawer" class="no-print fixed inset-y-0 left-0 z-50 w-72 lg:w-64 max-w-[85vw] bg-white shadow-xl lg:shadow -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col" aria-label="মেনু">
     <div class="{{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white px-5 py-4 flex items-start justify-between">
         <div class="min-w-0">
-            <a href="{{ route('home') }}" class="font-bold text-lg">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
+            <a href="{{ $homeUrl }}" class="font-bold text-lg">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
             <div class="text-sm opacity-90 truncate">{{ auth()->user()->name }}</div>
             <div class="text-xs opacity-70 truncate">{{ auth()->user()->email }}</div>
         </div>

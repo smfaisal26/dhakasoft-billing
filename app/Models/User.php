@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ClientMenu;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ class User extends Authenticatable
             'sms_masking_rate' => 'integer',
             'sms_active' => 'boolean',
             'sms_menu' => 'boolean',
+            'hidden_menus' => 'array',
         ];
     }
 
@@ -50,6 +52,21 @@ class User extends Authenticatable
     public function hasSmsMenu(): bool
     {
         return $this->isAdmin() || ($this->sms_menu ?? $this->smsParent?->hasSmsMenu() ?? Setting::get('sms_enabled') === '1');
+    }
+
+    /** Whether this account gets a client panel menu: the admin's choice for the account, else the one for everyone. */
+    public function hasMenu(string $key): bool
+    {
+        if ($key === ClientMenu::SMS) {
+            return $this->hasSmsMenu();
+        }
+
+        return $this->isAdmin() || ! in_array($key, $this->hidden_menus ?? ClientMenu::hiddenByDefault(), true);
+    }
+
+    public function hasOwnMenus(): bool
+    {
+        return $this->hidden_menus !== null || $this->sms_menu !== null;
     }
 
     public function isSmsReseller(): bool
