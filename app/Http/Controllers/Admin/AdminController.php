@@ -112,10 +112,19 @@ class AdminController extends Controller
             'price_yearly' => 'nullable|numeric|min:0',
             'setup_fee' => 'nullable|numeric|min:0',
             'sort' => 'nullable|integer',
-        ]);
+            'price_once' => 'exclude_unless:type,sms|required|numeric|decimal:0,2|min:1|max:10000000',
+            'sms_rate' => 'exclude_unless:type,sms|required|numeric|decimal:0,4|min:0.01|max:1000',
+            'sms_masking' => 'exclude_unless:type,sms|required|boolean',
+            'sms_validity' => 'exclude_unless:type,sms|nullable|string|max:60',
+        ], ['price_once.required' => 'রিচার্জের পরিমাণ লিখুন।', 'sms_rate.required' => 'প্রতি SMS-এর রেট লিখুন।']);
+        $isSms = $data['type'] === Product::SMS;
+        if ($isSms) {
+            $data['price_monthly'] = $data['price_yearly'] = $data['setup_fee'] = null;
+        }
+        $data += ['price_once' => null, 'sms_rate' => null, 'sms_masking' => false, 'sms_validity' => null];
         $data['price_monthly'] ??= null;
         $data['price_yearly'] ??= null;
-        if ($data['price_monthly'] === null && $data['price_yearly'] === null) {
+        if (! $isSms && $data['price_monthly'] === null && $data['price_yearly'] === null) {
             return back()->withInput()->withErrors(['price_monthly' => 'অন্তত একটি দাম (মাসিক বা বার্ষিক) দিন।']);
         }
         $isHosting = $data['type'] === Product::HOSTING;
@@ -125,7 +134,7 @@ class AdminController extends Controller
         $data['setup_fee'] ??= 0;
         $data['sort'] ??= 0;
         $data['active'] = $request->boolean('active');
-        $data['requires_domain'] = $data['type'] !== Product::SMS && $request->boolean('requires_domain');
+        $data['requires_domain'] = ! $isSms && $request->boolean('requires_domain');
         $product ??= new Product;
         $product->fill($data)->save();
 
@@ -197,6 +206,12 @@ class AdminController extends Controller
     public function serviceCreate(Request $request, User $user, Billing $billing)
     {
         $product = Product::findOrFail($request->input('product_id'));
+        if ($product->isSmsPack()) {
+            if ($user->sms_parent_id !== null) {
+                return back()->with('err', 'এই ক্লায়েন্ট তার রিসেলারের কাছ থেকে SMS ব্যালান্স পান, তাই প্যাকেজ দেওয়া যাবে না।');
+            }
+            $request->merge(['billing_cycle' => 'once']);
+        }
         $data = $request->validate([
             'billing_cycle' => ['required', Rule::in(array_keys($product->cycles()))],
             'domain' => 'nullable|string|max:190',

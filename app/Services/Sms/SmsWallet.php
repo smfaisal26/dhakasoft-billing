@@ -45,7 +45,7 @@ class SmsWallet
         });
     }
 
-    /** Add the Bulk SMS money of a paid invoice, once. */
+    /** Add the Bulk SMS money of a paid invoice, once, and give the client the rate of a package on it. */
     public function applyTopup(Invoice $invoice): void
     {
         $lines = $invoice->items()->where('sms_topup', true)->orderBy('id')->pluck('id');
@@ -53,5 +53,17 @@ class SmsWallet
             return;
         }
         $this->change($invoice->user, SmsMoney::toUnits($invoice->smsTopupAmount()), 'topup', "ইনভয়েস {$invoice->number}", ['invoice_item_id' => $lines->first()]);
+        foreach ($invoice->items()->whereNotNull('sms_pack')->get() as $item) {
+            $this->applyPackRate($invoice->user, SmsMoney::toUnits($item->rate), $item->sms_pack === 'masking');
+        }
+    }
+
+    /** A package only ever lowers the rate, so money already in the balance keeps buying as many SMS. */
+    private function applyPackRate(User $user, int $rate, bool $masking): void
+    {
+        $current = SmsRates::perPart($user, $masking);
+        if ($current === null || $rate < $current) {
+            $user->forceFill([$masking ? 'sms_masking_rate' : 'sms_rate' => $rate])->save();
+        }
     }
 }

@@ -228,7 +228,7 @@ class BillingTest extends TestCase
     public function test_only_hosting_products_keep_the_server_setup(): void
     {
         $server = Server::create(['name' => 'pro1', 'hostname' => 'pro1.test', 'username' => 'root', 'api_token' => 'token']);
-        $setup = ['module' => 'cpanel', 'server_id' => $server->id, 'package_name' => 'starter', 'requires_domain' => 1, 'price_monthly' => 500, 'active' => 1];
+        $setup = ['module' => 'cpanel', 'server_id' => $server->id, 'package_name' => 'starter', 'requires_domain' => 1, 'price_monthly' => 500, 'active' => 1, 'price_once' => 500, 'sms_rate' => 0.5, 'sms_masking' => 0];
 
         foreach (['hosting' => ['cpanel', $server->id, 'starter', true], 'website' => ['none', null, null, true], 'sms' => ['none', null, null, false]] as $type => $expected) {
             $this->actingAs($this->admin)->post(route('admin.products.store'), $setup + ['name' => "New {$type}", 'type' => $type])->assertRedirect(route('admin.products'));

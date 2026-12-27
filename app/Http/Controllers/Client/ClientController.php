@@ -25,16 +25,16 @@ class ClientController extends Controller
         ]);
     }
 
-    public function orderForm(Product $product)
+    public function orderForm(Request $request, Product $product)
     {
-        abort_unless($product->active, 404);
+        abort_unless($product->active && $product->isOpenTo($request->user()), 404);
 
         return view('client.order', ['product' => $product, 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
     public function placeOrder(Request $request, Product $product, Billing $billing)
     {
-        abort_unless($product->active, 404);
+        abort_unless($product->active && $product->isOpenTo($request->user()), 404);
         if ($request->filled('domain')) {
             $request->merge(['domain' => preg_replace('#^(https?://)?(www\.)?#i', '', strtolower(trim((string) $request->input('domain'))))]);
         }
@@ -43,7 +43,7 @@ class ClientController extends Controller
             'domain' => [$product->requires_domain ? 'required' : 'nullable', 'nullable', 'string', 'max:190', 'regex:/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i'],
         ]);
         $coupon = null;
-        if ($request->filled('coupon')) {
+        if ($request->filled('coupon') && ! $product->isSmsPack()) {
             $coupon = Coupon::findUsable($request->input('coupon'), 'hosting');
             if (! $coupon) {
                 return back()->withInput()->withErrors(['coupon' => 'কুপন কোডটা সঠিক নয় বা মেয়াদ শেষ।']);
@@ -55,7 +55,7 @@ class ClientController extends Controller
         }
         $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], $domain, $coupon);
 
-        return redirect()->route('client.invoices.show', $invoice)->with('ok', 'অর্ডার হয়েছে। পেমেন্ট করলেই সার্ভিস চালু হবে।');
+        return redirect()->route('client.invoices.show', $invoice)->with('ok', $product->isSmsPack() ? 'অর্ডার হয়েছে। পেমেন্ট হলেই SMS ব্যালান্সে টাকা যোগ হবে।' : 'অর্ডার হয়েছে। পেমেন্ট করলেই সার্ভিস চালু হবে।');
     }
 
     public function services(Request $request)

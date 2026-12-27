@@ -1,6 +1,13 @@
 @extends('layouts.app')
 @section('title', 'অর্ডার: '.$product->name)
 @section('content')
+@if($product->isSmsPack())
+<form method="POST" class="max-w-md mx-auto">@csrf
+    <input type="hidden" name="billing_cycle" value="once">
+    @include('partials.sms-pack', ['pack' => $product, 'confirm' => true])
+    <p class="text-sm text-slate-500 text-center mt-4">পেমেন্ট হলেই টাকা আপনার SMS ব্যালান্সে যোগ হবে।</p>
+</form>
+@else
 <div class="max-w-xl mx-auto bg-white rounded-xl shadow p-8">
     <h1 class="text-2xl font-bold">{{ $product->name }}</h1>
     <p class="text-sm text-slate-500 whitespace-pre-line mt-2">{{ $product->description }}</p>
@@ -30,4 +37,5 @@
         <button class="w-full bg-indigo-600 text-white rounded-lg py-2.5 font-semibold">অর্ডার কনফার্ম ও ইনভয়েস তৈরি</button>
     </form>
 </div>
+@endif
 @endsection

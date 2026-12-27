@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SmsCampaign;
 use App\Models\SmsContact;
@@ -202,7 +203,13 @@ class SmsController extends Controller
     // ---------- Balance ----------
     public function topup(Request $request): View
     {
-        return view('client.sms.topup', ['user' => $request->user()->load('smsParent')]);
+        $user = $request->user()->load('smsParent');
+        $packs = $user->hasMenu('order')
+            ? Product::where('active', true)->where('type', Product::SMS)->orderBy('sort')->orderBy('id')->get()
+                ->filter(fn (Product $product): bool => $product->isSmsPack() && $product->isOpenTo($user))
+            : collect();
+
+        return view('client.sms.topup', ['user' => $user, 'packs' => $packs]);
     }
 
     public function topupOrder(Request $request, Billing $billing): RedirectResponse
