@@ -14,10 +14,12 @@
                 </label>
             @endforeach
         </div>
+        @if($product->type !== \App\Models\Product::SMS)
         <div>
             <label class="block text-sm font-semibold mb-2">ডোমেইন {{ $product->requires_domain ? '*' : '(ঐচ্ছিক)' }}</label>
             <input name="domain" value="{{ old('domain') }}" placeholder="example.com" class="w-full border rounded-lg px-3 py-2" {{ $product->requires_domain ? 'required' : '' }}>
         </div>
+        @endif
         @if($hasCoupons)
         <div>
             <label class="block text-sm font-semibold mb-2">কুপন কোড (ঐচ্ছিক)</label>

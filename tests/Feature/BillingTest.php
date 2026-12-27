@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Server;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Ticket;
@@ -199,6 +200,30 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Custom work', 'amount' => 500]]])->assertRedirect();
         $this->actingAs($this->admin)->post(route('admin.products.store'), ['name' => 'VPS', 'type' => 'service', 'price_monthly' => 1500, 'active' => 1])->assertRedirect(route('admin.products'));
         $this->actingAs($this->admin)->post(route('admin.clients.store'), ['name' => 'New', 'email' => 'n@test.com', 'status' => 'active', 'password' => 'password123'])->assertRedirect();
+    }
+
+    public function test_only_hosting_products_keep_the_server_setup(): void
+    {
+        $server = Server::create(['name' => 'pro1', 'hostname' => 'pro1.test', 'username' => 'root', 'api_token' => 'token']);
+        $setup = ['module' => 'cpanel', 'server_id' => $server->id, 'package_name' => 'starter', 'requires_domain' => 1, 'price_monthly' => 500, 'active' => 1];
+
+        foreach (['hosting' => ['cpanel', $server->id, 'starter', true], 'website' => ['none', null, null, true], 'sms' => ['none', null, null, false]] as $type => $expected) {
+            $this->actingAs($this->admin)->post(route('admin.products.store'), $setup + ['name' => "New {$type}", 'type' => $type])->assertRedirect(route('admin.products'));
+            $product = Product::where('name', "New {$type}")->firstOrFail();
+            $this->assertSame($expected, [$product->module, $product->server_id, $product->package_name, $product->requires_domain]);
+        }
+
+        $this->actingAs($this->admin)->post(route('admin.products.store'), $setup + ['name' => 'Bad', 'type' => 'unknown'])->assertSessionHasErrors('type');
+    }
+
+    public function test_sms_product_is_ordered_without_a_domain(): void
+    {
+        $sms = Product::create(['name' => 'SMS Service', 'type' => Product::SMS, 'price_monthly' => 500, 'requires_domain' => false, 'active' => true]);
+
+        $this->actingAs($this->client)->get(route('client.order', $sms))->assertOk()->assertDontSee('name="domain"', false);
+        $this->actingAs($this->client)->get(route('client.order', $this->product))->assertOk()->assertSee('name="domain"', false);
+        $this->actingAs($this->client)->post(route('client.order.store', $sms), ['billing_cycle' => 'monthly'])->assertRedirect(route('client.invoices.show', Invoice::latest('id')->first()));
+        $this->assertDatabaseHas('services', ['product_id' => $sms->id, 'domain' => null, 'status' => 'pending']);
     }
 
     public function test_client_ticket_emails_admin(): void

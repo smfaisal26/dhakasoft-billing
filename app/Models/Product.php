@@ -8,6 +8,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    public const HOSTING = 'hosting';
+
+    public const SMS = 'sms';
+
+    /** @var array<string, string> type => label */
+    public const TYPES = [
+        self::HOSTING => 'হোস্টিং',
+        'website' => 'ওয়েবসাইট',
+        self::SMS => 'Bulk SMS',
+        'domain' => 'ডোমেইন',
+        'service' => 'অন্যান্য সার্ভিস',
+    ];
+
     protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'setup_fee', 'requires_domain', 'active', 'sort'];
 
     protected function casts(): array
@@ -19,6 +32,11 @@ class Product extends Model
             'requires_domain' => 'boolean',
             'active' => 'boolean',
         ];
+    }
+
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->type] ?? $this->type;
     }
 
     public function server(): BelongsTo

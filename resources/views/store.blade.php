@@ -14,7 +14,7 @@
 <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
     @forelse($products as $p)
         <div class="bg-white rounded-2xl shadow p-6 flex flex-col">
-            <span class="text-xs uppercase tracking-wide text-indigo-600 font-semibold">{{ $p->type }}</span>
+            <span class="text-xs uppercase tracking-wide text-indigo-600 font-semibold">{{ $p->typeLabel() }}</span>
             <h2 class="text-xl font-bold mt-1">{{ $p->name }}</h2>
             <div class="mt-3">
                 @if($p->price_monthly !== null)<div class="text-3xl font-bold">{{ \App\Services\Billing::money($p->price_monthly) }}<span class="text-base font-normal text-slate-500">/মাস</span></div>@endif

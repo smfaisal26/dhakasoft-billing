@@ -94,7 +94,7 @@ class AdminController extends Controller
     public function productForm(?Product $product = null)
     {
         return view('admin.product-form', [
-            'product' => $product ?? new Product(['active' => true, 'requires_domain' => true, 'module' => 'none']),
+            'product' => $product ?? new Product(['type' => Product::HOSTING, 'active' => true, 'requires_domain' => true, 'module' => 'none']),
             'servers' => Server::orderBy('name')->get(),
         ]);
     }
@@ -103,7 +103,7 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:150',
-            'type' => 'required|in:hosting,domain,service',
+            'type' => ['required', Rule::in(array_keys(Product::TYPES))],
             'module' => 'nullable|in:none,cpanel',
             'server_id' => 'nullable|exists:servers,id',
             'package_name' => 'nullable|string|max:100',
@@ -118,13 +118,14 @@ class AdminController extends Controller
         if ($data['price_monthly'] === null && $data['price_yearly'] === null) {
             return back()->withInput()->withErrors(['price_monthly' => 'অন্তত একটি দাম (মাসিক বা বার্ষিক) দিন।']);
         }
-        $data['module'] ??= 'none';
-        $data['server_id'] ??= null;
-        $data['package_name'] ??= null;
+        $isHosting = $data['type'] === Product::HOSTING;
+        $data['module'] = $isHosting ? $data['module'] ?? 'none' : 'none';
+        $data['server_id'] = $isHosting ? $data['server_id'] ?? null : null;
+        $data['package_name'] = $isHosting ? $data['package_name'] ?? null : null;
         $data['setup_fee'] ??= 0;
         $data['sort'] ??= 0;
         $data['active'] = $request->boolean('active');
-        $data['requires_domain'] = $request->boolean('requires_domain');
+        $data['requires_domain'] = $data['type'] !== Product::SMS && $request->boolean('requires_domain');
         $product ??= new Product;
         $product->fill($data)->save();
 

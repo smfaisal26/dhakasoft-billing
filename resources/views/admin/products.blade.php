@@ -8,7 +8,7 @@
     <tbody>
     @forelse($products as $p)
         <tr class="border-t hover:bg-slate-50">
-            <td class="p-3"><a class="text-indigo-600" href="{{ route('admin.products.edit', $p) }}">{{ $p->name }}</a></td><td class="p-3">{{ $p->type }}</td>
+            <td class="p-3"><a class="text-indigo-600" href="{{ route('admin.products.edit', $p) }}">{{ $p->name }}</a></td><td class="p-3">{{ $p->typeLabel() }}</td>
             <td class="p-3">{{ $p->price_monthly !== null ? \App\Services\Billing::money($p->price_monthly) : '-' }}</td>
             <td class="p-3">{{ $p->price_yearly !== null ? \App\Services\Billing::money($p->price_yearly) : '-' }}</td>
             <td class="p-3">{{ \App\Services\Billing::money($p->setup_fee) }}</td><td class="p-3">{{ $p->services_count }}</td>
