@@ -12,6 +12,7 @@ use App\Services\Sms\SmsException;
 use App\Services\Sms\SmsMoney;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class SmsController extends Controller
 {
@@ -34,7 +35,7 @@ class SmsController extends Controller
                 'message' => $data['message'],
                 'type' => $data['type'] ?? 'transactional',
                 'sender' => $data['sender_id'] ?? null,
-                'scheduled_at' => $data['schedule'] ?? null,
+                'scheduled_at' => isset($data['schedule']) ? Carbon::parse($data['schedule'])->setTimezone(config('app.timezone')) : null,
                 'source' => 'api',
             ], $list['contacts']);
         } catch (SmsException $e) {

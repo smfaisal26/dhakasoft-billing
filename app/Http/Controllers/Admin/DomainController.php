@@ -9,6 +9,7 @@ use App\Services\Registrars\DomainManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DomainController extends Controller
@@ -81,14 +82,15 @@ class DomainController extends Controller
 
     public function tldSave(Request $request, ?TldPrice $tld = null): RedirectResponse
     {
+        $request->merge(['tld' => ltrim(strtolower(trim((string) $request->input('tld'))), '.')]);
         $data = $request->validate([
-            'tld' => ['required', 'string', 'max:30', 'regex:/^\.?[a-z0-9]+(\.[a-z0-9]+)*$/i'],
+            // Adding an extension that exists updates it, but renaming one to another that exists is a mistake.
+            'tld' => ['required', 'string', 'max:30', 'regex:/^[a-z0-9]+(\.[a-z0-9]+)*$/', ...($tld ? [Rule::unique('tld_prices')->ignore($tld->id)] : [])],
             'register_price' => 'required|numeric|min:0',
             'renew_price' => 'required|numeric|min:0',
             'transfer_price' => 'nullable|numeric|min:0',
             'sort' => 'nullable|integer',
         ]);
-        $data['tld'] = ltrim(strtolower($data['tld']), '.');
         $data['sort'] = (int) ($data['sort'] ?? 0);
         $data['auto_register'] = $request->boolean('auto_register');
         $data['active'] = $request->boolean('active');

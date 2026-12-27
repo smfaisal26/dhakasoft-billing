@@ -2,6 +2,7 @@
 
 namespace App\Services\Gateways;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -61,7 +62,11 @@ class BkashGateway
 
     public function execute(string $paymentId): array
     {
-        $res = $this->client()->post($this->base().'/execute', ['paymentID' => $paymentId])->json();
+        try {
+            $res = $this->client()->post($this->base().'/execute', ['paymentID' => $paymentId])->json();
+        } catch (ConnectionException) {
+            $res = null;
+        }
         if (! isset($res['transactionStatus'])) {
             // execute may time out on bKash side; fall back to query
             $res = $this->client()->post($this->base().'/payment/status', ['paymentID' => $paymentId])->json();

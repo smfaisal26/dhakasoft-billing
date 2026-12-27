@@ -36,7 +36,7 @@ class AdminController extends Controller
                 'pending_manual' => Payment::where('gateway', 'manual')->where('status', 'pending')->count(),
             ],
             'recentInvoices' => Invoice::with('user')->latest()->take(8)->get(),
-            'monthly' => Payment::where('status', 'completed')->where('updated_at', '>=', now()->subMonths(5)->startOfMonth())
+            'monthly' => Payment::where('status', 'completed')->where('updated_at', '>=', now()->startOfMonth()->subMonths(5))
                 ->get(['amount', 'updated_at'])->groupBy(fn ($p) => $p->updated_at->format('Y-m'))->map->sum('amount'),
         ]);
     }
@@ -278,7 +278,10 @@ class AdminController extends Controller
         if (! $items) {
             return back()->withInput()->withErrors(['items' => 'অন্তত একটি আইটেম দিন।']);
         }
-        $invoice = $billing->createInvoice(User::findOrFail($data['user_id']), $items, Carbon::parse($data['due_date']), $data['notes'] ?? null);
+        if (round(array_sum(array_column($items, 'amount')), 2) < 0) {
+            return back()->withInput()->withErrors(['items' => 'ইনভয়েসের মোট টাকা শূন্যের কম হতে পারবে না।']);
+        }
+        $invoice = $billing->settleIfFree($billing->createInvoice(User::findOrFail($data['user_id']), $items, Carbon::parse($data['due_date']), $data['notes'] ?? null));
 
         return redirect()->route('admin.invoices.show', $invoice)->with('ok', 'ইনভয়েস তৈরি হয়েছে।');
     }

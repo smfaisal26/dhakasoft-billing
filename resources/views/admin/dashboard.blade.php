@@ -20,8 +20,9 @@
         <h2 class="font-semibold mb-4">গত ৬ মাসের আয়</h2>
         @php($max = max(1, $monthly->max() ?? 1))
         @for($i = 5; $i >= 0; $i--)
-            @php($k = now()->subMonths($i)->format('Y-m'))
-            <div class="flex items-center gap-2 text-sm mb-2"><span class="w-16 text-slate-500">{{ now()->subMonths($i)->format('M y') }}</span><div class="flex-1 bg-slate-100 rounded h-5"><div class="bg-indigo-500 h-5 rounded" style="width: {{ round(($monthly[$k] ?? 0) / $max * 100) }}%"></div></div><span class="w-24 text-right">{{ $m($monthly[$k] ?? 0) }}</span></div>
+            @php($month = now()->startOfMonth()->subMonths($i))
+            @php($k = $month->format('Y-m'))
+            <div class="flex items-center gap-2 text-sm mb-2"><span class="w-16 text-slate-500">{{ $month->format('M y') }}</span><div class="flex-1 bg-slate-100 rounded h-5"><div class="bg-indigo-500 h-5 rounded" style="width: {{ round(($monthly[$k] ?? 0) / $max * 100) }}%"></div></div><span class="w-24 text-right">{{ $m($monthly[$k] ?? 0) }}</span></div>
         @endfor
     </div>
     <div class="lg:col-span-2 bg-white rounded-xl shadow">

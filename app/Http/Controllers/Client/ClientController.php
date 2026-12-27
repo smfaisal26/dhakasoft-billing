@@ -36,7 +36,7 @@ class ClientController extends Controller
     {
         abort_unless($product->active && $product->isOpenTo($request->user()), 404);
         if ($request->filled('domain')) {
-            $request->merge(['domain' => preg_replace('#^(https?://)?(www\.)?#i', '', strtolower(trim((string) $request->input('domain'))))]);
+            $request->merge(['domain' => preg_replace('#^(https?://)?(www\.)?|[/?\#].*$#i', '', strtolower(trim((string) $request->input('domain'))))]);
         }
         $data = $request->validate([
             'billing_cycle' => ['required', Rule::in(array_keys($product->cycles()))],
@@ -49,7 +49,7 @@ class ClientController extends Controller
                 return back()->withInput()->withErrors(['coupon' => 'কুপন কোডটা সঠিক নয় বা মেয়াদ শেষ।']);
             }
         }
-        $domain = isset($data['domain']) ? rtrim($data['domain'], '/') : null;
+        $domain = $data['domain'] ?? null;
         if ($domain && $product->module === 'cpanel' && Service::where('domain', $domain)->whereIn('status', ['pending', 'active', 'suspended'])->exists()) {
             return back()->withInput()->withErrors(['domain' => 'এই ডোমেইনে আগে থেকেই একটা হোস্টিং আছে।']);
         }
