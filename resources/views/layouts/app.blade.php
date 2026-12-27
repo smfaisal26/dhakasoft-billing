@@ -5,6 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Billing') - {{ $company }}</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -24,18 +26,18 @@
 @php($smsOpen = request()->routeIs('*.sms.*'))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
 <div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
-<header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white sticky top-0 z-30 shadow">
+<header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'border-slate-900' : 'border-indigo-700' }} bg-white border-b-4 sticky top-0 z-30 shadow">
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
         @if($menu)
-            <button type="button" class="-ml-1 p-2 rounded hover:bg-white/10" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
+            <button type="button" class="-ml-1 p-2 rounded hover:bg-slate-100" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
         @endif
-        <a href="{{ $homeUrl }}" class="font-bold text-lg whitespace-nowrap">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
+        <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
         <div class="flex items-center gap-3 text-sm ml-auto">
             @guest
                 <a href="{{ route('login') }}">লগইন</a>
-                <a href="{{ route('register') }}" class="bg-white text-indigo-700 rounded px-3 py-1.5 font-semibold">রেজিস্টার</a>
+                <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">রেজিস্টার</a>
             @endguest
         </div>
     </div>
@@ -43,15 +45,15 @@
 @if($menu)
 <div id="drawer-overlay" class="no-print lg:hidden fixed inset-0 z-40 bg-black/50 opacity-0 pointer-events-none transition-opacity" onclick="toggleDrawer(false)"></div>
 <aside id="drawer" class="no-print fixed inset-y-0 left-0 z-50 w-72 lg:w-64 max-w-[85vw] bg-white shadow-xl lg:shadow -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col" aria-label="মেনু">
-    <div class="{{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white px-5 py-4 flex items-start justify-between">
-        <div class="min-w-0">
-            <a href="{{ $homeUrl }}" class="font-bold text-lg">{{ $company }} @if($admin)<span class="text-xs bg-amber-400 text-slate-900 rounded px-2 ml-1">ADMIN</span>@endif</a>
-            <div class="text-sm opacity-90 truncate">{{ auth()->user()->name }}</div>
-            <div class="text-xs opacity-70 truncate">{{ auth()->user()->email }}</div>
-        </div>
-        <button type="button" class="lg:hidden p-1 rounded hover:bg-white/10" aria-label="মেনু বন্ধ করুন" onclick="toggleDrawer(false)">
+    <div class="px-5 py-4 flex items-center justify-between gap-3">
+        <a href="{{ $homeUrl }}"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="w-44 h-auto"></a>
+        <button type="button" class="lg:hidden p-1 rounded hover:bg-slate-100" aria-label="মেনু বন্ধ করুন" onclick="toggleDrawer(false)">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
+    </div>
+    <div class="{{ $admin ? 'bg-slate-900' : 'bg-indigo-700' }} text-white px-5 py-3">
+        <div class="flex items-center gap-2 text-sm font-semibold"><span class="truncate">{{ auth()->user()->name }}</span>@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</div>
+        <div class="text-xs opacity-70 truncate">{{ auth()->user()->email }}</div>
     </div>
     <nav class="flex-1 overflow-y-auto py-2">
         @foreach($menu as $r => [$l, $icon])
