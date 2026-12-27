@@ -35,6 +35,12 @@ class HomeController extends Controller
         'seo' => ['title' => 'SEO', 'text' => 'Help your website get found on Google.', 'points' => ['Keyword research', 'Page and content optimisation', 'Speed and technical fixes', 'Local search and Google Maps']],
     ];
 
+    /** @return list<string> the mobile payments that have a number in the settings */
+    public static function paymentMethods(): array
+    {
+        return array_keys(array_filter(['bKash' => Setting::get('bkash_manual_number'), 'Nagad' => Setting::get('nagad_manual_number'), 'Rocket' => Setting::get('rocket_manual_number')]));
+    }
+
     /** @return list<string> the services that are described on a page of their own */
     public static function servicePages(): array
     {
@@ -59,7 +65,7 @@ class HomeController extends Controller
             'front' => true,
             'services' => self::SERVICES,
             'tlds' => TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get(),
-            'payments' => array_keys(array_filter(['bKash' => Setting::get('bkash_manual_number'), 'Nagad' => Setting::get('nagad_manual_number'), 'Rocket' => Setting::get('rocket_manual_number')])),
+            'payments' => self::paymentMethods(),
             'clientLogos' => array_map('basename', glob(public_path('images/clients/*.{png,jpg,jpeg,webp,svg}'), GLOB_BRACE) ?: []),
         ]);
     }
