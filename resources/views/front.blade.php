@@ -1,16 +1,16 @@
 @extends('layouts.app')
-@section('title', 'ডোমেইন, হোস্টিং ও Bulk SMS')
+@section('title', 'Websites, Domains, Hosting and Bulk SMS')
 @php($money = fn ($value): string => preg_replace('/\.00$/', '', \App\Services\Billing::money($value)))
 @section('content')
 <section class="bg-[#16a6da] text-slate-950 overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 pt-10 lg:pt-16 grid lg:grid-cols-2 gap-10 lg:gap-12 items-end">
         <div class="lg:pb-20 self-center min-w-0">
-            <h1 class="text-4xl sm:text-5xl font-bold !leading-[1.25] [text-wrap:balance]">আপনার ব্যবসাকে অনলাইনে আনুন</h1>
-            <p class="mt-4 text-lg font-medium max-w-lg">ডোমেইন, হোস্টিং, ওয়েবসাইট আর Bulk SMS, সব এক জায়গায়।{{ $payments ? ' পেমেন্ট করুন '.collect($payments)->join(', ', ' ও ').' দিয়ে।' : '' }}</p>
+            <h1 class="text-4xl sm:text-5xl font-bold !leading-[1.25] [text-wrap:balance]">Bring Your Business Online</h1>
+            <p class="mt-4 text-lg font-medium max-w-lg">Domains, hosting, websites and bulk SMS, all in one place.{{ $payments ? ' Pay with '.collect($payments)->join(', ', ' or ').'.' : '' }}</p>
             <form method="GET" action="{{ route('domains.search') }}" class="mt-7 max-w-xl bg-white rounded-xl p-2 flex gap-2">
-                <label for="front-domain" class="sr-only">ডোমেইনের নাম</label>
+                <label for="front-domain" class="sr-only">Domain name</label>
                 <input id="front-domain" name="q" required placeholder="yourbusiness.com" class="flex-1 min-w-0 rounded-lg px-3 py-3 text-lg">
-                <button class="bg-slate-950 hover:bg-slate-800 text-white rounded-lg px-5 font-semibold">ডোমেইন খুঁজুন</button>
+                <button class="bg-slate-950 hover:bg-slate-800 text-white rounded-lg px-5 font-semibold">Search Domain</button>
             </form>
             @if($tlds->isNotEmpty())
             <ul class="mt-4 flex flex-wrap gap-x-6 gap-y-1 max-w-xl">

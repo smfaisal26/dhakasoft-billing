@@ -18,7 +18,7 @@ class AuthController extends Controller
     {
         $cred = $request->validate(['email' => 'required|email', 'password' => 'required']);
         if (! Auth::attempt($cred + ['status' => 'active'], $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'ইমেইল বা পাসওয়ার্ড ভুল।'])->onlyInput('email');
+            return back()->withErrors(['email' => 'The email or password is incorrect.'])->onlyInput('email');
         }
         $request->session()->regenerate();
 

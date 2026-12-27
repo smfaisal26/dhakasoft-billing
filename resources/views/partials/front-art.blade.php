@@ -35,7 +35,7 @@
     <path d="M24 60a16 16 0 0 1 16-16h64a16 16 0 0 1 16 16v120H24z" fill="#0f172a"/><path d="M32 62a10 10 0 0 1 10-10h60a10 10 0 0 1 10 10v118H32z" fill="#e6f5fb"/>
     <rect x="58" y="57" width="28" height="6" rx="3" fill="#0f172a"/>
     <path d="M42 78h52v16H42zM42 102h38v16H42z" fill="#16a6da"/><path d="M56 126h46v16H56z" fill="#fb7a00"/><path d="M42 150h52v16H42z" fill="#16a6da"/>
-    @foreach([[150, 18, '#fff', 'অফার'], [176, 72, '#fb7a00', 'নোটিশ'], [150, 126, '#fff', 'আপডেট']] as [$x, $y, $fill, $label])
+    @foreach([[150, 18, '#fff', 'Offer'], [176, 72, '#fb7a00', 'Notice'], [150, 126, '#fff', 'Update']] as [$x, $y, $fill, $label])
     <path d="M{{ $x + 12 }} {{ $y }}h74a12 12 0 0 1 12 12v18a12 12 0 0 1-12 12H{{ $x + 12 }}l-20 10 8-20V{{ $y + 12 }}a12 12 0 0 1 12-12z" fill="{{ $fill }}"/>
     <text x="{{ $x + 49 }}" y="{{ $y + 28 }}" text-anchor="middle" font-size="17" font-weight="700" fill="#0f172a">{{ $label }}</text>
     @endforeach
@@ -84,8 +84,8 @@
 @case('seo')
 <svg viewBox="0 0 280 180" class="{{ $class }}" aria-hidden="true">
     <path d="M24 180V32a12 12 0 0 1 12-12h180a12 12 0 0 1 12 12v148z" fill="#fff"/>
-    <rect x="38" y="34" width="176" height="26" rx="13" fill="#e6f5fb"/><text x="52" y="53" font-size="15" font-weight="700" fill="#0f172a">আপনার ব্যবসা</text>
-    <path d="M38 72h176v38H38z" fill="#fb7a00"/><text x="50" y="99" font-size="24" font-weight="700" fill="#0f172a">১</text><path d="M76 84h90M76 98h60" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+    <rect x="38" y="34" width="176" height="26" rx="13" fill="#e6f5fb"/><text x="52" y="53" font-size="15" font-weight="700" fill="#0f172a">Your business</text>
+    <path d="M38 72h176v38H38z" fill="#fb7a00"/><text x="50" y="99" font-size="24" font-weight="700" fill="#0f172a">1</text><path d="M76 84h90M76 98h60" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
     <path d="M50 128h90M50 142h60M50 164h90" stroke="#b6c7d1" stroke-width="6" stroke-linecap="round"/>
     <path d="M222 144l30 32" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/><circle cx="194" cy="114" r="40" fill="#bfe8f7" fill-opacity=".85"/><circle cx="194" cy="114" r="40" fill="none" stroke="#0f172a" stroke-width="10"/>
     <path d="M174 126l14-14 10 9 18-20M204 100h13v13" fill="none" stroke="#0f8a4b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>

@@ -12,10 +12,10 @@ use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    /** @var array<string, array{title: string, type: string}> address => the packages listed on that page */
+    /** @var array<string, array{title: string, english: string, type: string}> address => the packages listed on that page */
     public const PAGES = [
-        'hosting' => ['title' => 'Hosting প্যাকেজ', 'type' => Product::HOSTING],
-        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'type' => Product::SMS],
+        'hosting' => ['title' => 'Hosting প্যাকেজ', 'english' => 'Hosting Packages', 'type' => Product::HOSTING],
+        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'english' => 'Bulk SMS Packages', 'type' => Product::SMS],
     ];
 
     /**
@@ -24,15 +24,15 @@ class HomeController extends Controller
      * @var array<string, array{title: string, text: string, art: string, route?: array{0: string, 1?: string}, type?: string, points?: list<string>}>
      */
     public const SERVICES = [
-        'website-development' => ['title' => 'Website Development', 'text' => 'ব্যবসা, দোকান বা প্রতিষ্ঠানের জন্য ওয়েবসাইট তৈরি।', 'art' => 'website', 'type' => 'website', 'points' => ['কোম্পানি ও প্রতিষ্ঠানের ওয়েবসাইট', 'অনলাইন দোকান (ই-কমার্স)', 'মোবাইল ও কম্পিউটার দুটোতেই মানানসই ডিজাইন', 'ডোমেইন ও হোস্টিং সহ চালু করা']],
-        'software-development' => ['title' => 'Software Development', 'text' => 'আপনার কাজের নিয়ম অনুযায়ী সফটওয়্যার তৈরি।', 'art' => 'software', 'points' => ['বিলিং ও ইনভয়েস সফটওয়্যার', 'হিসাব, স্টক ও বিক্রির সফটওয়্যার', 'কাস্টমার ও কর্মী ব্যবস্থাপনা', 'আপনার চাহিদা অনুযায়ী কাস্টম ফিচার']],
-        'app-development' => ['title' => 'Apps Development', 'text' => 'আপনার ব্যবসা বা সেবার জন্য মোবাইল অ্যাপ।', 'art' => 'apps', 'points' => ['ব্যবসা ও দোকানের মোবাইল অ্যাপ', 'অর্ডার ও বুকিং অ্যাপ', 'ওয়েবসাইট বা সফটওয়্যারের সাথে যুক্ত অ্যাপ', 'সহজ ও পরিষ্কার ডিজাইন']],
-        'domain' => ['title' => 'Domain', 'text' => 'আপনার ব্যবসার নামে ডোমেইন খুঁজুন ও রেজিস্টার করুন।', 'art' => 'domain', 'route' => ['domains.search']],
-        'hosting' => ['title' => 'Hosting', 'text' => 'ওয়েবসাইট আর ইমেইলের জন্য cPanel হোস্টিং।', 'art' => 'hosting', 'route' => ['packages', 'hosting']],
-        'bulk-sms' => ['title' => 'Bulk SMS', 'text' => 'একসাথে অনেক কাস্টমারকে অফার বা নোটিশ পাঠান।', 'art' => 'sms', 'route' => ['packages', 'bulk-sms']],
-        'digital-marketing' => ['title' => 'Digital Marketing', 'text' => 'অনলাইনে সঠিক কাস্টমারের কাছে আপনার পণ্য পৌঁছান।', 'art' => 'marketing', 'points' => ['Facebook ও Instagram বিজ্ঞাপন', 'Google বিজ্ঞাপন', 'পেজ ও পোস্ট ব্যবস্থাপনা', 'প্রচারের ফলাফল ও রিপোর্ট']],
-        'graphics-video-editing' => ['title' => 'Graphics / Video Editing', 'text' => 'পোস্ট, ব্যানার, লোগো আর প্রচারের ভিডিও।', 'art' => 'graphics', 'points' => ['লোগো ও ব্র্যান্ড ডিজাইন', 'সোশ্যাল মিডিয়া পোস্ট ও ব্যানার', 'প্রোডাক্ট ও প্রচারের ভিডিও', 'রিলস ও শর্ট ভিডিও এডিটিং']],
-        'seo' => ['title' => 'SEO', 'text' => 'Google সার্চে আপনার ওয়েবসাইট সামনে আনার কাজ।', 'art' => 'seo', 'points' => ['কীওয়ার্ড বাছাই', 'ওয়েবসাইটের লেখা ও পেজ ঠিক করা', 'গতি ও টেকনিক্যাল সমস্যা ঠিক করা', 'স্থানীয় সার্চ ও Google ম্যাপ']],
+        'website-development' => ['title' => 'Website Development', 'text' => 'Websites for businesses, shops and organisations.', 'art' => 'website', 'type' => 'website', 'points' => ['Company and organisation websites', 'Online shops (e-commerce)', 'Designs that fit both mobile and desktop', 'Launch with domain and hosting included']],
+        'software-development' => ['title' => 'Software Development', 'text' => 'Software built around the way you work.', 'art' => 'software', 'points' => ['Billing and invoice software', 'Accounts, stock and sales software', 'Customer and staff management', 'Custom features to match your needs']],
+        'app-development' => ['title' => 'Apps Development', 'text' => 'Mobile apps for your business or service.', 'art' => 'apps', 'points' => ['Mobile apps for businesses and shops', 'Ordering and booking apps', 'Apps connected to your website or software', 'Clean, easy-to-use design']],
+        'domain' => ['title' => 'Domain', 'text' => 'Find and register a domain in your business name.', 'art' => 'domain', 'route' => ['domains.search']],
+        'hosting' => ['title' => 'Hosting', 'text' => 'cPanel hosting for your website and email.', 'art' => 'hosting', 'route' => ['packages', 'hosting']],
+        'bulk-sms' => ['title' => 'Bulk SMS', 'text' => 'Send offers and notices to many customers at once.', 'art' => 'sms', 'route' => ['packages', 'bulk-sms']],
+        'digital-marketing' => ['title' => 'Digital Marketing', 'text' => 'Reach the right customers online.', 'art' => 'marketing', 'points' => ['Facebook and Instagram ads', 'Google ads', 'Page and post management', 'Campaign results and reports']],
+        'graphics-video-editing' => ['title' => 'Graphics / Video Editing', 'text' => 'Posts, banners, logos and promotional videos.', 'art' => 'graphics', 'points' => ['Logo and brand design', 'Social media posts and banners', 'Product and promotional videos', 'Reels and short video editing']],
+        'seo' => ['title' => 'SEO', 'text' => 'Help your website get found on Google.', 'art' => 'seo', 'points' => ['Keyword research', 'Page and content optimisation', 'Speed and technical fixes', 'Local search and Google Maps']],
     ];
 
     /** @return list<string> the services that are described on a page of their own */
@@ -59,7 +59,7 @@ class HomeController extends Controller
             'front' => true,
             'services' => self::SERVICES,
             'tlds' => TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get(),
-            'payments' => array_keys(array_filter(['bKash' => Setting::get('bkash_manual_number'), 'নগদ' => Setting::get('nagad_manual_number'), 'রকেট' => Setting::get('rocket_manual_number')])),
+            'payments' => array_keys(array_filter(['bKash' => Setting::get('bkash_manual_number'), 'Nagad' => Setting::get('nagad_manual_number'), 'Rocket' => Setting::get('rocket_manual_number')])),
             'clientLogos' => array_map('basename', glob(public_path('images/clients/*.{png,jpg,jpeg,webp,svg}'), GLOB_BRACE) ?: []),
         ]);
     }
@@ -81,7 +81,7 @@ class HomeController extends Controller
     {
         $page = self::PAGES[$section];
 
-        return view('packages', ['title' => $page['title'], 'products' => $this->products($request->user())->where('type', $page['type'])]);
+        return view('packages', ['title' => $page[$request->user() ? 'title' : 'english'], 'products' => $this->products($request->user())->where('type', $page['type'])]);
     }
 
     /** @return Collection<int, Product> */

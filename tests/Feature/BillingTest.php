@@ -182,6 +182,15 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->get(route('home'))->assertOk()->assertSee('Our Services')->assertSee(route('admin.dashboard'));
     }
 
+    public function test_the_public_website_is_in_english(): void
+    {
+        $urls = [route('home'), '/hosting', '/bulk-sms', '/domains', '/domains?q=-', route('login'), route('register'), ...array_map(fn (string $service): string => route('services.show', $service), HomeController::servicePages())];
+        foreach ($urls as $url) {
+            $this->assertDoesNotMatchRegularExpression('/[\x{0980}-\x{09E5}]/u', $this->get($url)->assertOk()->getContent(), $url);
+        }
+        $this->actingAs($this->client)->get('/hosting')->assertOk()->assertSee('Hosting প্যাকেজ')->assertSee('অর্ডার করুন');
+    }
+
     public function test_every_service_without_packages_has_a_page(): void
     {
         Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);

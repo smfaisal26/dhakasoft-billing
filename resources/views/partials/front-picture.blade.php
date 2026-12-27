@@ -1,5 +1,5 @@
 {{-- A shop inside a browser window, with an order SMS arriving on a phone. --}}
-<svg viewBox="0 0 600 470" class="block w-full max-w-[640px] mx-auto" role="img" aria-label="ব্রাউজারে একটি অনলাইন দোকান, আর ফোনে অর্ডারের SMS">
+<svg viewBox="0 0 600 470" class="block w-full max-w-[640px] mx-auto" role="img" aria-label="An online shop in a browser, and an order SMS on a phone">
     <defs>
         <linearGradient id="fp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3b8"/><stop offset="1" stop-color="#fff6e6"/></linearGradient>
         <linearGradient id="fp-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe8f7"/><stop offset="1" stop-color="#7fcdea"/></linearGradient>
@@ -18,13 +18,13 @@
         <path d="M20 430h500v40H20z" fill="#c98b52"/><path d="M20 430h500v9H20z" fill="#e0a56c"/>
         <path d="M70 200h340v232H70z" fill="#fff"/><path d="M376 200h34v232h-34z" fill="#dbe7ee"/>
         <path d="M84 150h312v50H84z" fill="#0f172a"/>
-        <text x="240" y="184" text-anchor="middle" font-size="25" font-weight="700" fill="#fff">আপনার দোকান</text>
+        <text x="240" y="184" text-anchor="middle" font-size="25" font-weight="700" fill="#fff">Your Shop</text>
         <path d="M94 268h166v112H94z" fill="#0f172a"/><path d="M100 274h154v100H100z" fill="url(#fp-glass)"/>
         <path d="M100 326h154v5H100z" fill="#0f172a"/>
         <path d="M112 300h22v26h-22zM184 296h28v30h-28z" fill="#fb7a00"/><path d="M142 288h32v38h-32z" fill="#fff"/><path d="M220 306h24v20h-24z" fill="#0b7ba6"/>
         <path d="M114 346h36v28h-36z" fill="#0b7ba6"/><path d="M160 352h26v22h-26z" fill="#fff"/><path d="M196 340h44v34h-44z" fill="#fb7a00"/>
         <path d="M284 268h84v164h-84z" fill="#0b7ba6"/><path d="M294 278h64v96h-64z" fill="url(#fp-glass)"/><circle cx="352" cy="394" r="5" fill="#fff"/>
-        <path d="M306 306h40v22h-40z" fill="#fff"/><text x="326" y="322" text-anchor="middle" font-size="13" font-weight="700" fill="#0f8a4b">খোলা</text>
+        <path d="M306 306h40v22h-40z" fill="#fff"/><text x="326" y="322" text-anchor="middle" font-size="13" font-weight="700" fill="#0f8a4b">OPEN</text>
         <path d="M94 390h166v42H94z" fill="#dbe7ee"/>
         <path d="M70 248h354v14H70z" fill="#0f172a" opacity=".14"/>
         @for($i = 0; $i < 8; $i++)
@@ -40,7 +40,7 @@
     <text x="487" y="290" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">SMS</text>
     <path d="M420 300h134v1.500H420z" fill="#b6d9e6"/>
     <path d="M432 314h100a12 12 0 0 1 12 12v44a12 12 0 0 1-12 12h-92l-16 12v-68a12 12 0 0 1 8-12z" fill="#fff"/>
-    <text font-size="14" font-weight="600" fill="#0f172a"><tspan x="438" y="342">আপনার অর্ডার</tspan><tspan x="438" y="364">কনফার্ম হয়েছে</tspan></text>
+    <text font-size="14" font-weight="600" fill="#0f172a"><tspan x="438" y="342">Your order is</tspan><tspan x="438" y="364">confirmed</tspan></text>
     <path d="M456 404h84a12 12 0 0 1 12 12v22l-14-8h-82a12 12 0 0 1-12-12v-2a12 12 0 0 1 12-12z" fill="#fb7a00"/>
-    <text x="498" y="422" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">ধন্যবাদ!</text>
+    <text x="498" y="422" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Thank you!</text>
 </svg>

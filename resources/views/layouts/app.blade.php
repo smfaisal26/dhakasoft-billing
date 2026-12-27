@@ -1,9 +1,11 @@
 @php($company = \App\Models\Setting::get('company_name'))
 @php($front = $front ?? false)
+{{-- The public website is in English, the client and admin panels are in Bangla. --}}
+@php($en = $front || auth()->guest())
 @php($helpline = \App\Models\Setting::get('company_phone'))
 @php($phoneIcon = '<svg class="w-5 h-5 text-[#c2410c]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.300 0 .7-.2 1l-2.300 2.200Z"/></svg>')
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="{{ $en ? 'en' : 'bn' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,20 +50,20 @@
         <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
         @if($front)
         <nav class="hidden lg:flex items-center gap-6 ml-8 font-medium">
-            <a href="{{ route('home') }}#services" class="hover:text-indigo-700">সার্ভিস</a>
-            <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">ডোমেইন</a>
-            <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">হোস্টিং</a>
+            <a href="{{ route('home') }}#services" class="hover:text-indigo-700">Services</a>
+            <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">Domain</a>
+            <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">Hosting</a>
             <a href="{{ route('packages', 'bulk-sms') }}" class="hover:text-indigo-700">Bulk SMS</a>
         </nav>
         @endif
         <div class="flex items-center gap-3 text-sm ml-auto">
             @if($front && $helpline)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="hidden sm:flex items-center gap-2 mr-2 text-lg font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
             @if($front && auth()->check())
-                <a href="{{ route(auth()->user()->isAdmin() ? 'admin.dashboard' : 'client.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">{{ auth()->user()->isAdmin() ? 'অ্যাডমিন প্যানেল' : 'আমার প্যানেল' }}</a>
+                <a href="{{ route(auth()->user()->isAdmin() ? 'admin.dashboard' : 'client.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">{{ auth()->user()->isAdmin() ? 'Admin Panel' : 'My Account' }}</a>
             @endif
             @guest
-                <a href="{{ route('login') }}">লগইন</a>
-                <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">রেজিস্টার</a>
+                <a href="{{ route('login') }}">Login</a>
+                <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">Register</a>
             @endguest
         </div>
     </div>
@@ -138,12 +140,12 @@
 @php($officeAddress = \App\Models\Setting::get('company_address'))
 <footer class="no-print border-t bg-white {{ $front ? '' : 'mt-10' }}">
     <div class="max-w-7xl mx-auto px-4 py-6 grid gap-4 sm:grid-cols-3 text-sm text-slate-600">
-        <div><div class="font-semibold text-slate-800">{{ $company }}</div><div class="text-xs mt-1">&copy; {{ date('Y') }} সর্বস্বত্ব সংরক্ষিত</div></div>
+        <div><div class="font-semibold text-slate-800">{{ $company }}</div><div class="text-xs mt-1">&copy; {{ date('Y') }} {{ $en ? 'All rights reserved' : 'সর্বস্বত্ব সংরক্ষিত' }}</div></div>
         <div class="space-y-1">
-            @if($helpline)<div>হেল্পলাইন: <a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="text-indigo-600">{{ $helpline }}</a></div>@endif
-            @if($supportEmail)<div>ইমেইল: <a href="mailto:{{ $supportEmail }}" class="text-indigo-600">{{ $supportEmail }}</a></div>@endif
+            @if($helpline)<div>{{ $en ? 'Helpline:' : 'হেল্পলাইন:' }} <a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="text-indigo-600">{{ $helpline }}</a></div>@endif
+            @if($supportEmail)<div>{{ $en ? 'Email:' : 'ইমেইল:' }} <a href="mailto:{{ $supportEmail }}" class="text-indigo-600">{{ $supportEmail }}</a></div>@endif
         </div>
-        @if($officeAddress)<div><div class="font-semibold text-slate-800">অফিসের ঠিকানা</div><div class="whitespace-pre-line">{{ $officeAddress }}</div></div>@endif
+        @if($officeAddress)<div><div class="font-semibold text-slate-800">{{ $en ? 'Office Address' : 'অফিসের ঠিকানা' }}</div><div class="whitespace-pre-line">{{ $officeAddress }}</div></div>@endif
     </div>
 </footer>
 </div>
