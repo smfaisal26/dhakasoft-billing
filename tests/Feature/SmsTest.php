@@ -142,8 +142,8 @@ class SmsTest extends TestCase
     public function test_paid_manual_invoice_adds_only_its_bulk_sms_lines_once(): void
     {
         $this->actingAs($this->admin())->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-30', 'items' => [
-            ['description' => 'Bulk SMS', 'amount' => 1000, 'sms_topup' => '1'],
-            ['description' => 'Bulk SMS setup', 'amount' => 300],
+            ['description' => 'Bulk SMS', 'quantity' => '2500', 'rate' => '0.40', 'sms_topup' => '1'],
+            ['description' => 'Bulk SMS setup', 'rate' => 300],
         ]])->assertSessionHasNoErrors();
         $invoice = Invoice::sole();
         $pay = fn (int $amount) => $this->post(route('admin.invoices.pay', $invoice), ['amount' => $amount, 'method' => 'Cash']);

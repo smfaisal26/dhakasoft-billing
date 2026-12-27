@@ -197,9 +197,32 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.cron.run'))->assertRedirect();
         $this->actingAs($this->admin)->post(route('admin.settings'), array_merge(Setting::DEFAULTS, ['company_name' => 'Test Co']))->assertRedirect();
         $this->assertSame('Test Co', Setting::get('company_name'));
-        $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Custom work', 'amount' => 500]]])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Custom work', 'quantity' => 1, 'rate' => 500]]])->assertRedirect();
         $this->actingAs($this->admin)->post(route('admin.products.store'), ['name' => 'VPS', 'type' => 'service', 'price_monthly' => 1500, 'active' => 1])->assertRedirect(route('admin.products'));
         $this->actingAs($this->admin)->post(route('admin.clients.store'), ['name' => 'New', 'email' => 'n@test.com', 'status' => 'active', 'password' => 'password123'])->assertRedirect();
+    }
+
+    public function test_custom_invoice_amount_is_quantity_times_rate(): void
+    {
+        $store = fn (array $item) => $this->actingAs($this->admin)->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-31', 'items' => [['description' => 'Bulk SMS'] + $item, ['description' => 'Design', 'rate' => '500']]]);
+
+        $store(['quantity' => '2501', 'rate' => '0.3755'])->assertSessionHasNoErrors();
+        $invoice = Invoice::latest('id')->first();
+        $this->assertSame(['939.13', '500.00'], $invoice->items->pluck('amount')->all());
+        $this->assertSame('1439.13', $invoice->total);
+        $this->actingAs($this->client)->get(route('client.invoices.show', $invoice))->assertSeeInOrder(['2,501', '0.3755', '939.13', '500.00', '1,439.13']);
+
+        $store(['quantity' => '0', 'rate' => '5'])->assertSessionHasErrors('items.0.quantity');
+        $store(['quantity' => '1', 'rate' => '0.12345'])->assertSessionHasErrors('items.0.rate');
+    }
+
+    public function test_items_without_a_rate_show_their_amount_as_the_rate(): void
+    {
+        $invoice = app(Billing::class)->createInvoice($this->client, [['description' => 'Coupon', 'amount' => -50.5]], today());
+        $item = $invoice->items()->first();
+
+        $this->assertSame('1', $item->quantityLabel());
+        $this->assertSame(Billing::money(-50.5), $item->rateLabel());
     }
 
     public function test_only_hosting_products_keep_the_server_setup(): void

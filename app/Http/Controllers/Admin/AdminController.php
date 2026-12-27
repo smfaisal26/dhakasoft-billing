@@ -237,11 +237,22 @@ class AdminController extends Controller
             'notes' => 'nullable|string|max:2000',
             'items' => 'required|array|min:1',
             'items.*.description' => 'nullable|string|max:255',
-            'items.*.amount' => 'nullable|numeric',
+            'items.*.quantity' => 'nullable|numeric|decimal:0,2|min:0.01|max:99999999',
+            'items.*.rate' => 'nullable|numeric|decimal:0,4|between:-99999999,99999999',
             'items.*.sms_topup' => 'nullable|boolean',
         ]);
-        $items = collect($data['items'])->filter(fn ($i) => filled($i['description'] ?? null) && filled($i['amount'] ?? null))
-            ->map(fn ($i) => ['description' => $i['description'], 'amount' => $i['amount'], 'sms_topup' => (bool) ($i['sms_topup'] ?? false)])->values()->all();
+        $items = collect($data['items'])->filter(fn ($i) => filled($i['description'] ?? null) && filled($i['rate'] ?? null))
+            ->map(function ($i) {
+                $quantity = $i['quantity'] ?? 1;
+
+                return [
+                    'description' => $i['description'],
+                    'quantity' => $quantity,
+                    'rate' => $i['rate'],
+                    'amount' => round((float) $quantity * (float) $i['rate'], 2),
+                    'sms_topup' => (bool) ($i['sms_topup'] ?? false),
+                ];
+            })->values()->all();
         if (! $items) {
             return back()->withInput()->withErrors(['items' => 'অন্তত একটি আইটেম দিন।']);
         }
