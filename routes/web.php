@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\ClientLoginController as CL;
 use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
@@ -30,6 +31,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+Route::post('/client-login/stop', [CL::class, 'stop'])->name('client-login.stop')->middleware('auth');
 
 // Gateway callbacks (no auth: the session cookie may not survive the cross-site redirect)
 Route::get('/pay/bkash/callback', [P::class, 'bkashCallback'])->name('pay.bkash.callback');
@@ -109,6 +111,7 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::post('/clients/{user}', [A::class, 'clientSave'])->name('clients.update');
     Route::post('/clients/{user}/services', [A::class, 'serviceCreate'])->name('clients.services.store');
     Route::post('/clients/{user}/menus', [CM::class, 'update'])->name('clients.menus');
+    Route::post('/clients/{user}/login', [CL::class, 'start'])->name('clients.login');
     Route::get('/menus', [CM::class, 'index'])->name('menus');
     Route::post('/menus', [CM::class, 'saveDefaults'])->name('menus.defaults');
     Route::get('/products', [A::class, 'products'])->name('products');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Admin\ClientLoginController;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -48,7 +49,12 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        Auth::logout();
+        if ($request->session()->has(ClientLoginController::SESSION_KEY)) {
+            // An admin is in the client's panel: a full logout would also sign the client out of their own devices.
+            Auth::logoutCurrentDevice();
+        } else {
+            Auth::logout();
+        }
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
