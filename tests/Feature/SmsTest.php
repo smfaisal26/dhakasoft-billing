@@ -203,6 +203,17 @@ class SmsTest extends TestCase
         }
     }
 
+    public function test_store_groups_products_under_headings(): void
+    {
+        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertDontSee('Hosting প্যাকেজ')->assertSee('এখনো কোনো প্রোডাক্ট নেই');
+
+        $this->pack();
+        Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);
+        Product::create(['name' => 'Basic Plan', 'type' => Product::HOSTING, 'price_monthly' => 200, 'active' => true]);
+
+        $this->get(route('home'))->assertOk()->assertSeeInOrder(['Hosting প্যাকেজ', 'Basic Plan', 'Bulk SMS প্যাকেজ', 'Super Pack', 'অন্যান্য সার্ভিস', 'Shop Site']);
+    }
+
     public function test_paid_package_adds_the_money_once_and_gives_its_rate(): void
     {
         $pack = $this->pack();
