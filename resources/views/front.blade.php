@@ -1,8 +1,6 @@
 @extends('layouts.app')
 @section('title', 'ডোমেইন, হোস্টিং ও Bulk SMS')
 @php($money = fn ($value): string => preg_replace('/\.00$/', '', \App\Services\Billing::money($value)))
-@php($phone = \App\Models\Setting::get('company_phone'))
-@php($email = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @section('content')
 <section class="bg-[#16a6da] text-slate-950 overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 pt-10 lg:pt-16 grid lg:grid-cols-2 gap-10 lg:gap-12 items-end">
@@ -24,83 +22,34 @@
     </div>
 </section>
 
-<section class="bg-white">
+<section id="services" class="bg-white scroll-mt-20">
     <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20">
-        <h2 class="text-3xl font-bold">আমাদের সার্ভিস</h2>
-        <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10">
-            @foreach($services as $service)
-            <a href="{{ $service['url'] }}" class="group flex flex-col border-t-2 border-slate-950 pt-5">
-                <svg class="w-10 h-10 text-indigo-600" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $service['icon'] }}"/></svg>
-                <h3 class="mt-4 text-xl font-bold">{{ $service['title'] }}</h3>
-                <p class="mt-1 text-slate-600 flex-1">{{ $service['text'] }}</p>
-                <span class="mt-4 font-semibold text-indigo-700 group-hover:underline">{{ $service['price'] ?? 'বিস্তারিত জানুন' }} →</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-center">Our Services</h2>
+        <div class="mt-9 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+            @foreach($services as $slug => $service)
+            <a href="{{ isset($service['route']) ? route(...$service['route']) : route('services.show', $slug) }}" class="group bg-[#eef8fc] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col min-w-0 {{ $loop->last ? 'max-lg:col-span-2' : '' }}">
+                <span class="{{ ['bg-[#ffc27d]', 'bg-[#8fd6ef]', 'bg-[#ffe3b8]', 'bg-[#16a6da]'][$loop->index % 4] }} px-3 pt-4 sm:pt-7">@include('partials.front-art', ['art' => $service['art'], 'class' => 'block w-full max-w-[270px] mx-auto'])</span>
+                <span class="flex-1 p-4 sm:p-6 flex flex-col items-start text-slate-950">
+                    <span class="text-lg sm:text-2xl font-bold leading-snug">{{ $service['title'] }}</span>
+                    <span class="hidden sm:block mt-1 text-[17px] text-slate-700">{{ $service['text'] }}</span>
+                    <span class="mt-auto pt-4"><span class="inline-block bg-slate-950 group-hover:bg-[#0b7ba6] text-white rounded-full px-4 sm:px-6 py-2 sm:py-2.5 font-bold">See More</span></span>
+                </span>
             </a>
             @endforeach
         </div>
     </div>
 </section>
 
-@php($packageCount = $sections->sum(fn (array $section): int => $section['products']->count()))
-@php($sideBySide = $packageCount <= 3)
-@if($sections->isNotEmpty())
-<style>
-    /* Three packages or fewer share one row instead of leaving most of each row empty. */
-    @media (min-width: 1024px) {
-        [data-side-by-side] { grid-template-columns: repeat({{ $packageCount }}, minmax(0, 1fr)); }
-        [data-side-by-side] > section { grid-column: span var(--span); }
-        [data-side-by-side] > section > .grid { flex: 1; grid-template-columns: repeat(var(--span), minmax(0, 1fr)); }
-    }
-</style>
-<div id="packages" class="bg-[#e6f5fb] scroll-mt-20">
-    <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20 grid gap-x-6 gap-y-16" @if($sideBySide) data-side-by-side @endif>
-        @foreach($sections as $section)
-        <section class="flex flex-col min-w-0" style="--span: {{ $section['products']->count() }}">
-            <div class="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <h2 class="text-3xl font-bold">{{ $section['title'] }}</h2>
-                @if($section['url'])<a href="{{ $section['url'] }}" class="font-semibold text-indigo-700 hover:underline">সব প্যাকেজ দেখুন →</a>@endif
-            </div>
-            @include('partials.product-grid', ['products' => $section['products']])
-        </section>
-        @endforeach
-    </div>
-</div>
-@endif
-
-<section class="bg-white">
+@if($clientLogos)
+<section class="bg-[#e6f5fb]">
     <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20">
-        <h2 class="text-3xl font-bold">যেভাবে শুরু করবেন</h2>
-        <ol class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            @foreach([['প্যাকেজ বাছুন', 'ডোমেইন, হোস্টিং বা SMS প্যাকেজ থেকে যেটা দরকার সেটা নিন।'], ['অ্যাকাউন্ট খুলুন', 'নাম, ইমেইল আর ফোন নম্বর দিয়ে রেজিস্টার করুন।'], ['পেমেন্ট করুন', 'ইনভয়েস পেজ থেকেই পেমেন্ট করে তথ্য জমা দিন।'], ['ব্যবহার শুরু করুন', 'পেমেন্ট যাচাই হলেই সার্ভিস চালু হবে।']] as [$step, $text])
-            <li class="flex gap-4">
-                <span class="shrink-0 w-11 h-11 rounded-full bg-[#fb7a00] text-slate-950 text-xl font-bold grid place-items-center" aria-hidden="true">{{ ['১', '২', '৩', '৪'][$loop->index] }}</span>
-                <div><h3 class="text-xl font-bold">{{ $step }}</h3><p class="mt-1 text-slate-600">{{ $text }}</p></div>
-            </li>
+        <h2 class="text-3xl sm:text-4xl font-bold text-center text-slate-950">Some of Our Clients</h2>
+        <ul class="mt-9 flex flex-wrap justify-center gap-3 sm:gap-5">
+            @foreach($clientLogos as $logo)
+            <li class="w-[calc(50%-.375rem)] sm:w-52 h-28 bg-white rounded-2xl p-5 grid place-items-center"><img src="{{ asset('images/clients/'.$logo) }}" alt="{{ \Illuminate\Support\Str::headline(pathinfo($logo, PATHINFO_FILENAME)) }}" loading="lazy" class="max-w-full max-h-[4.5rem] object-contain"></li>
             @endforeach
-        </ol>
+        </ul>
     </div>
 </section>
-
-<section class="bg-slate-950 text-white">
-    <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20 grid lg:grid-cols-[2fr_3fr] gap-10">
-        <div>
-            <h2 class="text-3xl font-bold !leading-snug">সবকিছু দেখুন নিজের ক্লায়েন্ট প্যানেলে</h2>
-            <a href="{{ auth()->check() ? route('client.dashboard') : route('register') }}" class="mt-6 inline-block bg-[#16a6da] hover:bg-[#4bbde4] text-slate-950 rounded-lg px-6 py-3 font-bold">{{ auth()->check() ? 'প্যানেলে যান' : 'অ্যাকাউন্ট খুলুন' }}</a>
-        </div>
-        <dl class="grid sm:grid-cols-2 gap-x-10 gap-y-7">
-            @foreach(['ইনভয়েস ও মানি রিসিট' => 'সব ইনভয়েস এক জায়গায়, পেমেন্টের পর মানি রিসিট ডাউনলোড।', 'হোস্টিং ও ডোমেইন' => 'কোন সার্ভিস কবে রিনিউ হবে দেখুন, ডোমেইনের নেমসার্ভার বদলান।', 'SMS পাঠানো ও রিপোর্ট' => 'কন্টাক্ট গ্রুপ, টেমপ্লেট, ক্যাম্পেইন রিপোর্ট আর ডেভেলপার API।', 'সাপোর্ট টিকেট' => 'সমস্যা হলে প্যানেল থেকেই টিকেট খুলে উত্তর পান।'] as $feature => $text)
-            <div><dt class="text-xl font-bold">{{ $feature }}</dt><dd class="mt-1 text-slate-300">{{ $text }}</dd></div>
-            @endforeach
-        </dl>
-    </div>
-</section>
-
-<section id="contact" class="bg-[#16a6da] text-slate-950 scroll-mt-20">
-    <div class="max-w-7xl mx-auto px-4 py-12 lg:py-16 flex flex-wrap items-center justify-between gap-6">
-        <div><h2 class="text-3xl font-bold">কোনটা লাগবে বুঝতে পারছেন না?</h2><p class="mt-1 text-lg font-medium">আমাদের জানান, আপনার কাজের জন্য ঠিক প্যাকেজটা বেছে দেব।</p></div>
-        <div class="flex flex-wrap gap-3 font-bold">
-            @if($phone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $phone) }}" class="bg-slate-950 hover:bg-slate-800 text-white rounded-lg px-6 py-3">কল করুন {{ $phone }}</a>@endif
-            @if($email)<a href="mailto:{{ $email }}" class="bg-white hover:bg-slate-100 rounded-lg px-6 py-3">ইমেইল করুন</a>@endif
-        </div>
-    </div>
-</section>
+@endif
 @endsection

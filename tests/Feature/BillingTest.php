@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\HomeController;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
@@ -9,7 +10,6 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Ticket;
-use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Billing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -175,16 +175,21 @@ class BillingTest extends TestCase
 
     public function test_visitors_and_admins_get_the_front_page_and_clients_the_order_page(): void
     {
-        $visitorSees = fn () => $this->get(route('home'))->assertOk()->assertSee('আমাদের সার্ভিস')->assertSee('Business Hosting')->assertSee(route('packages', 'hosting'));
-        $visitorSees()->assertSee(route('register'))->assertDontSee(route('admin.dashboard'));
-        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertDontSee('আমাদের সার্ভিস')->assertSee('Business Hosting');
-        $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $visitorSees()->assertSee(route('admin.dashboard'));
+        Setting::put(['company_phone' => '01700000000']);
+        $this->get(route('home'))->assertOk()->assertSeeInOrder(['01700000000', 'Our Services', 'SEO'])
+            ->assertSee(route('packages', 'hosting'))->assertSee(route('services.show', 'seo'))->assertDontSee(route('admin.dashboard'));
+        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertDontSee('Our Services')->assertSee('Business Hosting');
+        $this->actingAs($this->admin)->get(route('home'))->assertOk()->assertSee('Our Services')->assertSee(route('admin.dashboard'));
+    }
 
-        Product::query()->delete();
-        TldPrice::query()->delete();
-        auth()->logout();
-        $this->get(route('home'))->assertOk()->assertSee('আমাদের সার্ভিস')->assertDontSee('id="packages"', false);
+    public function test_every_service_without_packages_has_a_page(): void
+    {
+        Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);
+        foreach (HomeController::servicePages() as $service) {
+            $page = $this->get(route('services.show', $service))->assertOk()->assertSee(HomeController::SERVICES[$service]['title']);
+            $service === 'website-development' ? $page->assertSee('Shop Site') : $page->assertDontSee('Shop Site');
+        }
+        $this->get('/services/hosting')->assertNotFound();
     }
 
     public function test_all_pages_render(): void

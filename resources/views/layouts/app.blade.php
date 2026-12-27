@@ -1,5 +1,7 @@
 @php($company = \App\Models\Setting::get('company_name'))
 @php($front = $front ?? false)
+@php($helpline = \App\Models\Setting::get('company_phone'))
+@php($phoneIcon = '<svg class="w-5 h-5 text-[#c2410c]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.300 0 .7-.2 1l-2.300 2.200Z"/></svg>')
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -36,6 +38,7 @@
 </div>
 @endif
 <header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'border-slate-900' : 'border-indigo-700' }} bg-white border-b-4 sticky top-0 z-30 shadow">
+    @if($front && $helpline)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="sm:hidden flex items-center justify-center gap-2 py-2 bg-[#e6f5fb] font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
         @if($menu)
             <button type="button" class="-ml-1 p-2 rounded hover:bg-slate-100" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
@@ -44,16 +47,17 @@
         @endif
         <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
         @if($front)
-        <nav class="hidden md:flex items-center gap-6 ml-8 font-medium">
+        <nav class="hidden lg:flex items-center gap-6 ml-8 font-medium">
+            <a href="{{ route('home') }}#services" class="hover:text-indigo-700">সার্ভিস</a>
             <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">ডোমেইন</a>
             <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">হোস্টিং</a>
             <a href="{{ route('packages', 'bulk-sms') }}" class="hover:text-indigo-700">Bulk SMS</a>
-            <a href="#contact" class="hover:text-indigo-700">যোগাযোগ</a>
         </nav>
         @endif
         <div class="flex items-center gap-3 text-sm ml-auto">
+            @if($front && $helpline)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="hidden sm:flex items-center gap-2 mr-2 text-lg font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
             @if($front && auth()->check())
-                <a href="{{ route('admin.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">অ্যাডমিন প্যানেল</a>
+                <a href="{{ route(auth()->user()->isAdmin() ? 'admin.dashboard' : 'client.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">{{ auth()->user()->isAdmin() ? 'অ্যাডমিন প্যানেল' : 'আমার প্যানেল' }}</a>
             @endif
             @guest
                 <a href="{{ route('login') }}">লগইন</a>
@@ -130,7 +134,6 @@
     @endif
     @yield('content')
 </main>
-@php($helpline = \App\Models\Setting::get('company_phone'))
 @php($supportEmail = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @php($officeAddress = \App\Models\Setting::get('company_address'))
 <footer class="no-print border-t bg-white {{ $front ? '' : 'mt-10' }}">
