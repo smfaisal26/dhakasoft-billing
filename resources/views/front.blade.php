@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Websites, Domains, Hosting and Bulk SMS')
+@section('title', \App\Services\WebsiteContent::PAGES['home']['title'])
 @php($money = fn ($value): string => preg_replace('/\.00$/', '', \App\Services\Billing::money($value)))
 @section('content')
 <section class="bg-[#16a6da] text-slate-950 overflow-hidden">
@@ -40,13 +40,17 @@
     </div>
 </section>
 
-@if($clientLogos)
 <section class="bg-[#e6f5fb]">
+    <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20">@include('partials.website-content', ['page' => 'home'])</div>
+</section>
+
+@if($clientLogos)
+<section class="bg-white">
     <div class="max-w-7xl mx-auto px-4 py-14 lg:py-20">
         <h2 class="text-3xl sm:text-4xl font-bold text-center text-slate-950">Some of Our Clients</h2>
         <ul class="mt-9 flex flex-wrap justify-center gap-3 sm:gap-5">
             @foreach($clientLogos as $logo)
-            <li class="w-[calc(50%-.375rem)] sm:w-52 h-28 bg-white rounded-2xl p-5 grid place-items-center"><img src="{{ asset('images/clients/'.$logo) }}" alt="{{ \Illuminate\Support\Str::headline(pathinfo($logo, PATHINFO_FILENAME)) }}" loading="lazy" class="max-w-full max-h-[4.5rem] object-contain"></li>
+            <li class="w-[calc(50%-.375rem)] sm:w-52 h-28 border border-slate-200 bg-white rounded-2xl p-5 grid place-items-center"><img src="{{ asset('images/clients/'.$logo) }}" alt="{{ \Illuminate\Support\Str::headline(pathinfo($logo, PATHINFO_FILENAME)) }}" loading="lazy" class="max-w-full max-h-[4.5rem] object-contain"></li>
             @endforeach
         </ul>
     </div>

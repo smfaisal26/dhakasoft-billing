@@ -1,10 +1,10 @@
 @extends('layouts.app')
-@section('title', auth()->guest() ? 'Search Domain' : 'ডোমেইন খুঁজুন')
+@section('title', ($seo ?? null) ? \App\Services\WebsiteContent::PAGES['domain']['title'] : (auth()->guest() ? 'Search Domain' : 'ডোমেইন খুঁজুন'))
 @php($en = auth()->guest())
 @section('content')
 @php($m = fn ($v) => \App\Services\Billing::money($v))
 <div class="max-w-3xl mx-auto">
-    <h1 class="text-3xl font-bold text-center">{{ $en ? 'Find Your Domain' : 'আপনার পছন্দের ডোমেইন খুঁজুন' }}</h1>
+    <h1 class="text-3xl font-bold text-center">{{ $en ? \App\Services\WebsiteContent::PAGES['domain']['h1'] : 'আপনার পছন্দের ডোমেইন খুঁজুন' }}</h1>
     <form method="GET" action="{{ route('domains.search') }}" class="mt-6 flex gap-2">
         <input name="q" value="{{ $query }}" placeholder="yourbusiness.com" autofocus class="flex-1 border rounded-xl px-4 py-3 text-lg">
         <button class="bg-indigo-600 text-white rounded-xl px-6 font-semibold">{{ $en ? 'Search' : 'খুঁজুন' }}</button>
@@ -44,4 +44,7 @@
     @unless($checked)<p class="text-xs text-slate-500 mt-3">{{ $en ? 'After you order, we check that the domain is free and register it. If it is taken, you get your money back.' : 'অর্ডারের পর আমরা ডোমেইনটা খালি আছে কিনা যাচাই করে রেজিস্টার করব। খালি না থাকলে টাকা ফেরত দেওয়া হবে।' }}</p>@endunless
     @endif
 </div>
+@if($seo ?? null)
+<div class="mt-14 bg-white rounded-2xl shadow p-6 sm:p-10">@include('partials.website-content', ['page' => 'domain'])</div>
+@endif
 @endsection

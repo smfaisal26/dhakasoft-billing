@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', $service['title'])
+@section('title', \App\Services\WebsiteContent::PAGES[$slug]['title'])
 @php($phone = \App\Models\Setting::get('company_phone'))
 @php($email = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @section('content')
@@ -41,4 +41,7 @@
     </div>
 </section>
 @endif
+<section class="{{ $products->isNotEmpty() ? 'bg-white' : 'bg-[#e6f5fb]' }}">
+    <div class="max-w-7xl mx-auto px-4 py-12 lg:py-16">@include('partials.website-content', ['page' => $slug])</div>
+</section>
 @endsection
