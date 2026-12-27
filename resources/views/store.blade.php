@@ -11,13 +11,18 @@
     </form>
     @endif
 </div>
-@forelse($sections as $title => $products)
-<h2 class="text-2xl font-bold text-center {{ $loop->first ? '' : 'mt-14' }} mb-6">{{ $title }}</h2>
-<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-    @foreach($products as $p)
-        @if($p->isSmsPack())@include('partials.sms-pack', ['pack' => $p])@else @include('partials.product-card')@endif
-    @endforeach
+@forelse($sections as $section)
+<div class="{{ $loop->first ? '' : 'mt-14' }} mb-6 text-center">
+    @if($section['url'])
+    <a href="{{ $section['url'] }}" class="group inline-block">
+        <h2 class="text-2xl font-bold group-hover:text-indigo-700">{{ $section['title'] }}</h2>
+        <span class="text-sm font-semibold text-indigo-600 group-hover:underline">সব প্যাকেজ দেখুন →</span>
+    </a>
+    @else
+    <h2 class="text-2xl font-bold">{{ $section['title'] }}</h2>
+    @endif
 </div>
+@include('partials.product-grid', ['products' => $section['products']])
 @empty
 <p class="text-slate-500">এখনো কোনো প্রোডাক্ট নেই।</p>
 @endforelse
