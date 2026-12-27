@@ -9,12 +9,15 @@ use App\Services\Billing;
 use App\Services\Gateways\BkashGateway;
 use App\Services\Gateways\SslcommerzGateway;
 use App\Services\ManualPaymentMethods;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
+    private const UNCONFIRMED = 'পেমেন্টটা এখনো নিশ্চিত করা যায়নি। আবার পে করবেন না, আমাদের সাথে যোগাযোগ করুন।';
+
     private function ownedUnpaid(Request $request, Invoice $invoice): void
     {
         abort_unless($invoice->user_id === $request->user()->id, 404);
@@ -58,7 +61,13 @@ class PaymentController extends Controller
 
             return $back->with('err', 'পেমেন্ট বাতিল বা ব্যর্থ হয়েছে।');
         }
-        $res = $bkash->execute($payment->reference);
+        try {
+            $res = $bkash->execute($payment->reference);
+        } catch (\Throwable $e) {
+            Log::error('bKash execute: '.$e->getMessage()); // the money may have moved, so the payment stays pending
+
+            return $back->with('err', self::UNCONFIRMED);
+        }
         if (($res['transactionStatus'] ?? '') === 'Completed' && abs((float) ($res['amount'] ?? 0) - (float) $payment->amount) < 0.01) {
             $billing->completePayment($payment, $res['trxID'] ?? null, ['bkash' => $res]);
 
@@ -133,7 +142,14 @@ class PaymentController extends Controller
 
     public function sslReturn(Request $request, SslcommerzGateway $ssl, Billing $billing)
     {
-        $payment = $this->sslVerify($request, $ssl, $billing);
+        try {
+            $payment = $this->sslVerify($request, $ssl, $billing);
+        } catch (ConnectionException $e) {
+            Log::error('SSLCommerz validate: '.$e->getMessage()); // SSLCommerz also calls the IPN address, which tries again
+            $payment = Payment::where('gateway', 'sslcommerz')->where('reference', (string) $request->input('tran_id'))->first();
+
+            return redirect()->route('client.invoices.show', $payment->invoice_id)->with('err', self::UNCONFIRMED);
+        }
         if (! $payment) {
             return redirect()->route('client.invoices');
         }

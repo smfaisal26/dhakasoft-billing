@@ -211,7 +211,8 @@ class Billing
                 'trx_id' => $trxId ?? $payment->trx_id,
                 'meta' => array_merge($payment->meta ?? [], $meta),
             ]);
-            $invoice = $payment->invoice;
+            // Locked, so that two part payments approved at once cannot both miss the other's amount.
+            $invoice = Invoice::lockForUpdate()->find($payment->invoice_id);
             $paid = $invoice->payments()->where('status', 'completed')->sum('amount');
 
             return $invoice->status === 'unpaid' && $paid + 0.001 >= (float) $invoice->total ? $invoice : null;
@@ -355,8 +356,7 @@ class Billing
             if ($exists) {
                 continue;
             }
-            $price = TldPrice::forDomain($domain->domain);
-            $amount = $price ? (float) $price->renew_price : (float) $domain->recurring_amount;
+            $amount = $domain->renewPrice();
             $items = [[
                 'domain_id' => $domain->id,
                 'domain_action' => 'renew',

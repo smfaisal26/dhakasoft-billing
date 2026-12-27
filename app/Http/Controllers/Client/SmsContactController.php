@@ -65,7 +65,7 @@ class SmsContactController extends Controller
             'numbers' => 'nullable|required_without:file|string|max:600000',
             'file' => 'nullable|file|max:5120|extensions:csv,txt',
         ], ['numbers.required_without' => 'নম্বর লিখুন অথবা ফাইল দিন।', 'file.extensions' => 'শুধু CSV বা TXT ফাইল দিন।']);
-        $list = PhoneNumber::parseList(($data['numbers'] ?? '')."\n".($request->file('file')?->get() ?? ''));
+        $list = PhoneNumber::parseList(($data['numbers'] ?? '')."\n".PhoneNumber::fileText((string) $request->file('file')?->get()));
         if (count($list['contacts']) + $group->contacts()->count() > CampaignBuilder::MAX_RECIPIENTS) {
             return back()->withInput()->with('err', 'এক গ্রুপে সর্বোচ্চ '.number_format(CampaignBuilder::MAX_RECIPIENTS).' নম্বর রাখা যায়।');
         }

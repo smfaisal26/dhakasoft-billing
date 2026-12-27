@@ -103,7 +103,7 @@ class DomainTest extends TestCase
         $this->assertFalse($domain->auto_register);
         $admin = User::where('role', 'admin')->first();
         $this->actingAs($admin)->get(route('admin.domains.show', $domain))->assertOk();
-        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => '2027-12-15', 'recurring_amount' => 1200])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => '2027-12-15'])->assertRedirect();
         $this->assertSame('active', $domain->fresh()->status);
     }
 
@@ -122,6 +122,23 @@ class DomainTest extends TestCase
 
         app(Billing::class)->runDaily(Carbon::parse('2028-01-11'));
         $this->assertSame('expired', $domain->fresh()->status);
+    }
+
+    public function test_renewal_uses_the_price_set_for_the_domain_and_else_the_list_price(): void
+    {
+        Carbon::setTestNow('2026-12-15');
+        $admin = User::where('role', 'admin')->first();
+        $domain = Domain::create(['user_id' => $this->client->id, 'domain' => 'old.com', 'status' => 'active', 'recurring_amount' => 1500, 'expiry_date' => '2027-01-10']);
+        $form = ['status' => 'active', 'expiry_date' => '2027-01-10', 'auto_renew' => 1];
+
+        $this->actingAs($this->client)->get(route('client.domains.show', $domain))->assertSee('1,650.00');
+        $this->actingAs($admin)->post(route('admin.domains.update', $domain), $form + ['custom_renew_price' => ''])->assertSessionHasNoErrors();
+        $this->assertSame(1650.0, $domain->fresh()->renewPrice());
+
+        $this->post(route('admin.domains.update', $domain), $form + ['custom_renew_price' => 1900])->assertSessionHasNoErrors();
+        $this->actingAs($this->client)->get(route('client.domains.show', $domain))->assertSee('1,900.00');
+        app(Billing::class)->runDaily(Carbon::today());
+        $this->assertEquals(1900, (float) Invoice::sole()->total);
     }
 
     public function test_client_pages_and_ownership(): void
@@ -159,7 +176,7 @@ class DomainTest extends TestCase
 
         $admin = User::where('role', 'admin')->first();
         $this->actingAs($admin)->get(route('admin.domains.show', $domain))->assertOk()->assertDontSee('রেজিস্টার</button>', false);
-        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => now()->addYear()->toDateString(), 'recurring_amount' => 1650])->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.domains.update', $domain), ['status' => 'active', 'expiry_date' => now()->addYear()->toDateString()])->assertRedirect();
 
         $domain->refresh();
         $this->assertSame('sav', $domain->registrar);

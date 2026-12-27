@@ -53,7 +53,8 @@ class Setting extends Model
     {
         $all = Cache::rememberForever('settings', fn () => static::query()->pluck('value', 'key')->all());
 
-        return $all[$key] ?? $default ?? (self::DEFAULTS[$key] ?? null);
+        // A setting the admin has cleared is saved as null and stays empty instead of going back to its default.
+        return array_key_exists($key, $all) ? (string) $all[$key] : $default ?? (self::DEFAULTS[$key] ?? null);
     }
 
     public static function put(array $values): void

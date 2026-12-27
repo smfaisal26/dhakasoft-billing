@@ -6,7 +6,7 @@
     <div class="bg-white rounded-xl shadow p-6 space-y-2 text-sm">
         <div class="flex justify-between"><span class="text-slate-500">রেজিস্ট্রেশন</span><span>{{ $domain->registration_date?->format('d M Y') ?? '-' }}</span></div>
         <div class="flex justify-between"><span class="text-slate-500">মেয়াদ শেষ</span><span>{{ $domain->expiry_date?->format('d M Y') ?? '-' }}</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">রিনিউ খরচ</span><span>{{ \App\Services\Billing::money($domain->recurring_amount) }}/বছর</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">রিনিউ খরচ</span><span>{{ \App\Services\Billing::money($domain->renewPrice()) }}/বছর</span></div>
         <div class="flex justify-between items-center"><span class="text-slate-500">অটো রিনিউ</span>
             <form method="POST" action="{{ route('client.domains.autorenew', $domain) }}">@csrf<button class="border rounded px-3 py-1">{{ $domain->auto_renew ? 'চালু (বন্ধ করুন)' : 'বন্ধ (চালু করুন)' }}</button></form></div>
         @if($domain->status === 'active')

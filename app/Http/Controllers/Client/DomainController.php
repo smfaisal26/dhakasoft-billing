@@ -23,7 +23,8 @@ class DomainController extends Controller
     public function search(Request $request, DomainManager $manager): View
     {
         $tlds = TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get();
-        $query = strtolower(trim((string) $request->query('q')));
+        $query = $request->query('q');
+        $query = is_string($query) ? strtolower(trim($query)) : '';
         $query = preg_replace('#^(https?://)?(www\.)?#', '', $query);
         $results = [];
         if ($query !== '') {
@@ -51,12 +52,14 @@ class DomainController extends Controller
             'years' => 'required|integer|min:1|max:10',
         ]);
         $name = strtolower($data['domain']);
-        abort_unless(preg_match(self::NAME_RULE, Str::before($name, '.')) && TldPrice::forDomain($name), 422, 'এই ডোমেইন এক্সটেনশন পাওয়া যায় না।');
-        $active = Domain::where('domain', $name)->whereIn('status', ['pending', 'active'])->exists();
+        $price = TldPrice::forDomain($name);
+        // Only a name directly under an extension can be registered, not www.example.com.
+        abort_unless(preg_match(self::NAME_RULE, Str::before($name, '.')) && $price?->tld === Str::after($name, '.'), 422, 'এই ডোমেইন এক্সটেনশন পাওয়া যায় না।');
+        $active = Domain::where('domain', $name)->whereIn('status', ['pending', 'active', 'failed'])->exists();
         if ($active) {
             return back()->with('err', 'এই ডোমেইনটা আগেই অর্ডার করা হয়েছে।');
         }
-        if (TldPrice::forDomain($name)->auto_register && ($manager->check([$name])[$name] ?? null) === false) {
+        if ($price->auto_register && ($manager->check([$name])[$name] ?? null) === false) {
             return back()->with('err', "{$name} ডোমেইনটা খালি নেই। অন্য নাম খুঁজুন।");
         }
         $coupon = null;

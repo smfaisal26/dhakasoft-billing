@@ -92,6 +92,8 @@ class Provisioner
     {
         return $this->onAccount($service, 'terminate', function (WhmApi $api) use ($service): string {
             $api->terminate($service->username);
+            // Without the old login, the service can get a new account later.
+            $service->forceFill(['server_id' => null, 'username' => null, 'password' => null])->save();
 
             return 'Account removed from server.';
         });

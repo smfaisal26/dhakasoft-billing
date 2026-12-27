@@ -80,7 +80,7 @@ class SmsController extends Controller
             'scheduled_at' => 'nullable|date|after:now',
         ], ['scheduled_at.after' => 'শিডিউলের সময় এখনকার পরে হতে হবে।', 'file.extensions' => 'শুধু CSV বা TXT ফাইল দিন।']);
 
-        $typed = PhoneNumber::parseList(($data['numbers'] ?? '')."\n".($request->file('file')?->get() ?? ''));
+        $typed = PhoneNumber::parseList(($data['numbers'] ?? '')."\n".PhoneNumber::fileText((string) $request->file('file')?->get()));
         $saved = SmsContact::whereIn('group_id', $data['groups'] ?? [])->pluck('name', 'phone')->map(fn ($name) => (string) $name)->all();
         // A name saved in a group wins over a bare number typed in the box.
         $recipients = array_filter($saved, fn (string $name) => $name !== '') + array_filter($typed['contacts'], fn (string $name) => $name !== '') + $saved + $typed['contacts'];
