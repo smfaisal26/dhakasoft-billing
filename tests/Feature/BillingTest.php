@@ -191,6 +191,26 @@ class BillingTest extends TestCase
         $this->actingAs($this->client)->get('/hosting')->assertOk()->assertSee('Hosting প্যাকেজ')->assertSee('অর্ডার করুন');
     }
 
+    public function test_website_domain_shows_the_website_and_sends_the_rest_to_billing(): void
+    {
+        config(['app.url' => 'https://billing.example.com', 'app.website_url' => 'https://example.com']);
+        $billing = 'https://billing.example.com';
+
+        foreach (['https://example.com', 'https://www.example.com'] as $website) {
+            $this->get($website)->assertOk()->assertSee('Our Services');
+            $this->get("{$website}/hosting")->assertOk()->assertSee('Business Hosting');
+            $this->get("{$website}/services/seo")->assertOk();
+            $this->get("{$website}/login")->assertRedirect("{$billing}/login");
+            $this->get("{$website}/domains?q=shop.com")->assertRedirect("{$billing}/domains?q=shop.com");
+            $this->get("{$website}/client/order/1")->assertRedirect("{$billing}/client/order/1");
+        }
+
+        $this->get($billing)->assertRedirect('https://example.com');
+        $this->get("{$billing}/login")->assertOk();
+        $this->actingAs($this->client)->get($billing)->assertOk()->assertSee('Business Hosting')->assertDontSee('Our Services');
+        $this->actingAs($this->admin)->get($billing)->assertRedirect('https://example.com');
+    }
+
     public function test_every_service_without_packages_has_a_page(): void
     {
         Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);
