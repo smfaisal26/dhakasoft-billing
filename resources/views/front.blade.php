@@ -28,7 +28,7 @@
         <div class="mt-9 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
             @foreach($services as $slug => $service)
             <a href="{{ isset($service['route']) ? route(...$service['route']) : route('services.show', $slug) }}" class="group bg-[#eef8fc] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col min-w-0 {{ $loop->last ? 'max-lg:col-span-2' : '' }}">
-                <span class="{{ ['bg-[#ffc27d]', 'bg-[#8fd6ef]', 'bg-[#ffe3b8]', 'bg-[#16a6da]'][$loop->index % 4] }} px-3 pt-4 sm:pt-7">@include('partials.front-art', ['art' => $service['art'], 'class' => 'block w-full max-w-[270px] mx-auto'])</span>
+                @include('partials.service-picture', ['lazy' => true])
                 <span class="flex-1 p-4 sm:p-6 flex flex-col items-start text-slate-950">
                     <span class="text-lg sm:text-2xl font-bold leading-snug">{{ $service['title'] }}</span>
                     <span class="hidden sm:block mt-1 text-[17px] text-slate-700">{{ $service['text'] }}</span>

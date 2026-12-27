@@ -21,18 +21,18 @@ class HomeController extends Controller
     /**
      * The services on the front page. Those with a "route" have a page of packages already, the others get one from "points".
      *
-     * @var array<string, array{title: string, text: string, art: string, route?: array{0: string, 1?: string}, type?: string, points?: list<string>}>
+     * @var array<string, array{title: string, text: string, route?: array{0: string, 1?: string}, type?: string, points?: list<string>}>
      */
     public const SERVICES = [
-        'website-development' => ['title' => 'Website Development', 'text' => 'Websites for businesses, shops and organisations.', 'art' => 'website', 'type' => 'website', 'points' => ['Company and organisation websites', 'Online shops (e-commerce)', 'Designs that fit both mobile and desktop', 'Launch with domain and hosting included']],
-        'software-development' => ['title' => 'Software Development', 'text' => 'Software built around the way you work.', 'art' => 'software', 'points' => ['Billing and invoice software', 'Accounts, stock and sales software', 'Customer and staff management', 'Custom features to match your needs']],
-        'app-development' => ['title' => 'Apps Development', 'text' => 'Mobile apps for your business or service.', 'art' => 'apps', 'points' => ['Mobile apps for businesses and shops', 'Ordering and booking apps', 'Apps connected to your website or software', 'Clean, easy-to-use design']],
-        'domain' => ['title' => 'Domain', 'text' => 'Find and register a domain in your business name.', 'art' => 'domain', 'route' => ['domains.search']],
-        'hosting' => ['title' => 'Hosting', 'text' => 'cPanel hosting for your website and email.', 'art' => 'hosting', 'route' => ['packages', 'hosting']],
-        'bulk-sms' => ['title' => 'Bulk SMS', 'text' => 'Send offers and notices to many customers at once.', 'art' => 'sms', 'route' => ['packages', 'bulk-sms']],
-        'digital-marketing' => ['title' => 'Digital Marketing', 'text' => 'Reach the right customers online.', 'art' => 'marketing', 'points' => ['Facebook and Instagram ads', 'Google ads', 'Page and post management', 'Campaign results and reports']],
-        'graphics-video-editing' => ['title' => 'Graphics / Video Editing', 'text' => 'Posts, banners, logos and promotional videos.', 'art' => 'graphics', 'points' => ['Logo and brand design', 'Social media posts and banners', 'Product and promotional videos', 'Reels and short video editing']],
-        'seo' => ['title' => 'SEO', 'text' => 'Help your website get found on Google.', 'art' => 'seo', 'points' => ['Keyword research', 'Page and content optimisation', 'Speed and technical fixes', 'Local search and Google Maps']],
+        'website-development' => ['title' => 'Website Development', 'text' => 'Websites for businesses, shops and organisations.', 'type' => 'website', 'points' => ['Company and organisation websites', 'Online shops (e-commerce)', 'Designs that fit both mobile and desktop', 'Launch with domain and hosting included']],
+        'software-development' => ['title' => 'Software Development', 'text' => 'Software built around the way you work.', 'points' => ['Billing and invoice software', 'Accounts, stock and sales software', 'Customer and staff management', 'Custom features to match your needs']],
+        'app-development' => ['title' => 'Apps Development', 'text' => 'Mobile apps for your business or service.', 'points' => ['Mobile apps for businesses and shops', 'Ordering and booking apps', 'Apps connected to your website or software', 'Clean, easy-to-use design']],
+        'domain' => ['title' => 'Domain', 'text' => 'Find and register a domain in your business name.', 'route' => ['domains.search']],
+        'hosting' => ['title' => 'Hosting', 'text' => 'cPanel hosting for your website and email.', 'route' => ['packages', 'hosting']],
+        'bulk-sms' => ['title' => 'Bulk SMS', 'text' => 'Send offers and notices to many customers at once.', 'route' => ['packages', 'bulk-sms']],
+        'digital-marketing' => ['title' => 'Digital Marketing', 'text' => 'Reach the right customers online.', 'points' => ['Facebook and Instagram ads', 'Google ads', 'Page and post management', 'Campaign results and reports']],
+        'graphics-video-editing' => ['title' => 'Graphics / Video Editing', 'text' => 'Posts, banners, logos and promotional videos.', 'points' => ['Logo and brand design', 'Social media posts and banners', 'Product and promotional videos', 'Reels and short video editing']],
+        'seo' => ['title' => 'SEO', 'text' => 'Help your website get found on Google.', 'points' => ['Keyword research', 'Page and content optimisation', 'Speed and technical fixes', 'Local search and Google Maps']],
     ];
 
     /** @return list<string> the services that are described on a page of their own */
@@ -71,6 +71,7 @@ class HomeController extends Controller
 
         return view('service', [
             'front' => true,
+            'slug' => $service,
             'service' => $details,
             'products' => isset($details['type']) ? $this->products($request->user())->where('type', $details['type']) : collect(),
         ]);

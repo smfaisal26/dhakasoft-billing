@@ -10,7 +10,7 @@
             <h1 class="mt-3 text-4xl sm:text-5xl font-bold !leading-tight">{{ $service['title'] }}</h1>
             <p class="mt-3 text-xl font-medium">{{ $service['text'] }}</p>
         </div>
-        @include('partials.front-art', ['art' => $service['art'], 'class' => 'block w-full max-w-[420px] mx-auto'])
+        <div class="md:pb-14 pb-10">@include('partials.service-picture', ['photoClass' => 'rounded-3xl'])</div>
     </div>
 </section>
 <section class="bg-white">

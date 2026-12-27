@@ -198,6 +198,9 @@ class BillingTest extends TestCase
             $page = $this->get(route('services.show', $service))->assertOk()->assertSee(HomeController::SERVICES[$service]['title']);
             $service === 'website-development' ? $page->assertSee('Shop Site') : $page->assertDontSee('Shop Site');
         }
+        foreach (array_keys(HomeController::SERVICES) as $service) {
+            $this->assertFileExists(public_path("images/services/{$service}.jpg"));
+        }
         $this->get('/services/hosting')->assertNotFound();
     }
 
