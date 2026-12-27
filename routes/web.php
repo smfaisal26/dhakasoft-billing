@@ -52,6 +52,7 @@ Route::middleware(['auth', ClientMenuAccess::class])->prefix('client')->name('cl
     Route::get('/services/{service}', [C::class, 'service'])->name('services.show');
     Route::get('/invoices', [C::class, 'invoices'])->name('invoices');
     Route::get('/invoices/{invoice}', [C::class, 'invoice'])->name('invoices.show');
+    Route::get('/invoices/{invoice}/receipt', [C::class, 'receipt'])->name('invoices.receipt');
     Route::post('/invoices/{invoice}/bkash', [P::class, 'bkashStart'])->name('pay.bkash');
     Route::post('/invoices/{invoice}/sslcommerz', [P::class, 'sslStart'])->name('pay.ssl');
     Route::post('/invoices/{invoice}/manual', [P::class, 'manualSubmit'])->name('pay.manual');
@@ -147,6 +148,7 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/invoices/new', [A::class, 'invoiceForm'])->name('invoices.create');
     Route::post('/invoices', [A::class, 'invoiceStore'])->name('invoices.store');
     Route::get('/invoices/{invoice}', [A::class, 'invoice'])->name('invoices.show');
+    Route::get('/invoices/{invoice}/receipt', [A::class, 'receipt'])->name('invoices.receipt');
     Route::post('/invoices/{invoice}/pay', [A::class, 'invoicePay'])->name('invoices.pay');
     Route::post('/invoices/{invoice}/cancel', [A::class, 'invoiceCancel'])->name('invoices.cancel');
     Route::get('/payments', [A::class, 'payments'])->name('payments');

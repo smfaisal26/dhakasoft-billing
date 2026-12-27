@@ -46,6 +46,20 @@ class Invoice extends Model
         return round(max(0, min((float) $this->items->where('sms_topup', true)->sum('amount'), (float) $this->total)), 2);
     }
 
+    /**
+     * A money receipt exists once money has been received in full. Fully discounted invoices are
+     * paid without any money, so they have none.
+     */
+    public function hasReceipt(): bool
+    {
+        return $this->status === 'paid' && (float) $this->total > 0;
+    }
+
+    public function receiptNumber(): string
+    {
+        return 'MR-'.$this->paid_at->format('Y').'-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
     public function isOverdue(): bool
     {
         return $this->status === 'unpaid' && $this->due_date->isPast() && ! $this->due_date->isToday();

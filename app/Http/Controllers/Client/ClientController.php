@@ -82,6 +82,13 @@ class ClientController extends Controller
         return view('invoice', ['invoice' => $invoice->load('items', 'payments', 'user'), 'admin' => false]);
     }
 
+    public function receipt(Request $request, Invoice $invoice)
+    {
+        abort_unless($invoice->user_id === $request->user()->id && $invoice->hasReceipt(), 404);
+
+        return view('receipt', ['invoice' => $invoice->load('items', 'payments', 'user'), 'admin' => false]);
+    }
+
     public function profile(Request $request)
     {
         return view('client.profile', ['user' => $request->user()]);

@@ -42,7 +42,10 @@
             @endforeach
         </table>
     @endif
-    <button onclick="window.print()" class="no-print mt-6 text-sm border rounded-lg px-4 py-2">প্রিন্ট / PDF</button>
+    <div class="no-print mt-6 flex flex-wrap gap-3 text-sm">
+        @if($invoice->hasReceipt())<a href="{{ route($admin ? 'admin.invoices.receipt' : 'client.invoices.receipt', $invoice) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg px-4 py-2">মানি রিসিট</a>@endif
+        <button onclick="window.print()" class="border rounded-lg px-4 py-2">প্রিন্ট / PDF</button>
+    </div>
 </div>
 
 <div class="no-print space-y-6">
