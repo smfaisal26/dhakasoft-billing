@@ -8,6 +8,7 @@ use App\Models\Domain;
 use App\Models\TldPrice;
 use App\Services\Billing;
 use App\Services\Registrars\DomainManager;
+use App\Services\WebsiteSeo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -42,7 +43,10 @@ class DomainController extends Controller
             }
         }
 
-        return view('domains.search', ['query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled(), 'hasCoupons' => Coupon::where('active', true)->exists()]);
+        // Visitors get the page that Google lists, a search result is not one.
+        $seo = $query === '' && ! $request->user() ? WebsiteSeo::for('domain') : null;
+
+        return view('domains.search', ['seo' => $seo, 'query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled(), 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
     public function order(Request $request, Billing $billing, DomainManager $manager): RedirectResponse

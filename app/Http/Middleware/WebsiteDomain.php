@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  */
 class WebsiteDomain
 {
-    private const PAGES = ['home', 'packages', 'services.show'];
+    private const PAGES = ['home', 'packages', 'services.show', 'domains.search', 'sitemap'];
 
     public function handle(Request $request, Closure $next)
     {
@@ -21,8 +21,14 @@ class WebsiteDomain
         }
 
         $onWebsite = Str::chopStart($request->getHost(), 'www.') === parse_url($website, PHP_URL_HOST);
-        if ($onWebsite && ! $request->routeIs(...self::PAGES)) {
+        // Names are searched and ordered on the billing domain, where the client's session is.
+        $searchesDomain = $request->routeIs('domains.search') && $request->query->has('q');
+        if ($onWebsite && ($searchesDomain || ! $request->routeIs(...self::PAGES))) {
             return redirect()->away(rtrim(config('app.url'), '/').$request->getRequestUri());
+        }
+        // One address per page, so that search engines do not see the website twice.
+        if ($onWebsite && Str::startsWith($request->getHost(), 'www.')) {
+            return redirect()->away(rtrim($website, '/').$request->getRequestUri(), 301);
         }
         // Signed-in clients order from the home page of the billing domain. Everyone else belongs on the website.
         if (! $onWebsite && $request->routeIs('home') && $request->user()?->isAdmin() !== false) {

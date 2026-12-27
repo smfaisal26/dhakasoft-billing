@@ -6,16 +6,19 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\TldPrice;
 use App\Models\User;
+use App\Services\WebsiteContent;
+use App\Services\WebsiteSeo;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class HomeController extends Controller
 {
-    /** @var array<string, array{title: string, english: string, type: string}> address => the packages listed on that page */
+    /** @var array<string, array{title: string, type: string}> address => the packages listed on that page */
     public const PAGES = [
-        'hosting' => ['title' => 'Hosting প্যাকেজ', 'english' => 'Hosting Packages', 'type' => Product::HOSTING],
-        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'english' => 'Bulk SMS Packages', 'type' => Product::SMS],
+        'hosting' => ['title' => 'Hosting প্যাকেজ', 'type' => Product::HOSTING],
+        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'type' => Product::SMS],
     ];
 
     /**
@@ -63,6 +66,7 @@ class HomeController extends Controller
 
         return view('front', [
             'front' => true,
+            'seo' => WebsiteSeo::for('home'),
             'services' => self::SERVICES,
             'tlds' => TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get(),
             'payments' => self::paymentMethods(),
@@ -77,6 +81,7 @@ class HomeController extends Controller
 
         return view('service', [
             'front' => true,
+            'seo' => WebsiteSeo::for($service),
             'slug' => $service,
             'service' => $details,
             'products' => isset($details['type']) ? $this->products($request->user())->where('type', $details['type']) : collect(),
@@ -87,8 +92,23 @@ class HomeController extends Controller
     public function packages(Request $request, string $section): View
     {
         $page = self::PAGES[$section];
+        $guest = ! $request->user();
 
-        return view('packages', ['title' => $page[$request->user() ? 'title' : 'english'], 'products' => $this->products($request->user())->where('type', $page['type'])]);
+        return view('packages', [
+            'section' => $section,
+            'title' => $guest ? WebsiteContent::PAGES[$section]['title'] : $page['title'],
+            'heading' => $guest ? WebsiteContent::PAGES[$section]['h1'] : $page['title'],
+            'seo' => $guest ? WebsiteSeo::for($section) : null,
+            'products' => $this->products($request->user())->where('type', $page['type']),
+        ]);
+    }
+
+    /** The pages of the public website, for search engines. */
+    public function sitemap(): Response
+    {
+        return response()
+            ->view('sitemap', ['urls' => array_map(WebsiteSeo::url(...), array_keys(WebsiteContent::PAGES))])
+            ->header('Content-Type', 'application/xml');
     }
 
     /** @return Collection<int, Product> */

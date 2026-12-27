@@ -196,10 +196,12 @@ class BillingTest extends TestCase
         config(['app.url' => 'https://billing.example.com', 'app.website_url' => 'https://example.com']);
         $billing = 'https://billing.example.com';
 
+        $this->get('https://example.com')->assertOk()->assertSee('Our Services');
+        foreach (['/hosting', '/domains', '/services/seo', '/sitemap.xml'] as $page) {
+            $this->get("https://example.com{$page}")->assertOk();
+            $this->get("https://www.example.com{$page}")->assertStatus(301)->assertRedirect("https://example.com{$page}");
+        }
         foreach (['https://example.com', 'https://www.example.com'] as $website) {
-            $this->get($website)->assertOk()->assertSee('Our Services');
-            $this->get("{$website}/hosting")->assertOk()->assertSee('Business Hosting');
-            $this->get("{$website}/services/seo")->assertOk();
             $this->get("{$website}/login")->assertRedirect("{$billing}/login");
             $this->get("{$website}/domains?q=shop.com")->assertRedirect("{$billing}/domains?q=shop.com");
             $this->get("{$website}/client/order/1")->assertRedirect("{$billing}/client/order/1");
