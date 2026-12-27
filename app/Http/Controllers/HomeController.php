@@ -106,8 +106,10 @@ class HomeController extends Controller
     /** The pages of the public website, for search engines. */
     public function sitemap(): Response
     {
-        return response()
-            ->view('sitemap', ['urls' => array_map(WebsiteSeo::url(...), array_keys(WebsiteContent::PAGES))])
+        $urls = array_map(WebsiteSeo::url(...), array_keys(WebsiteContent::PAGES));
+
+        // The XML line is not in the view: a server with PHP's short_open_tag on reads it there as PHP code.
+        return response('<?xml version="1.0" encoding="UTF-8"?>'."\n".view('sitemap', ['urls' => $urls])->render())
             ->header('Content-Type', 'application/xml');
     }
 
