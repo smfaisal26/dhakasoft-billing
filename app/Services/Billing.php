@@ -356,8 +356,7 @@ class Billing
             if ($exists) {
                 continue;
             }
-            $price = TldPrice::forDomain($domain->domain);
-            $amount = $price ? (float) $price->renew_price : (float) $domain->recurring_amount;
+            $amount = $domain->renewPrice();
             $items = [[
                 'domain_id' => $domain->id,
                 'domain_action' => 'renew',

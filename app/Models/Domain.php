@@ -9,12 +9,13 @@ use Illuminate\Support\Str;
 
 class Domain extends Model
 {
-    protected $fillable = ['user_id', 'domain', 'status', 'years', 'recurring_amount', 'registration_date', 'expiry_date', 'auto_renew', 'auto_register', 'nameservers', 'registrar', 'registrar_order_id', 'coupon_id'];
+    protected $fillable = ['user_id', 'domain', 'status', 'years', 'recurring_amount', 'custom_renew_price', 'registration_date', 'expiry_date', 'auto_renew', 'auto_register', 'nameservers', 'registrar', 'registrar_order_id', 'coupon_id'];
 
     protected function casts(): array
     {
         return [
             'recurring_amount' => 'decimal:2',
+            'custom_renew_price' => 'decimal:2',
             'registration_date' => 'date',
             'expiry_date' => 'date',
             'auto_renew' => 'boolean',
@@ -47,6 +48,18 @@ class Domain extends Model
     public function tld(): string
     {
         return Str::after($this->domain, '.');
+    }
+
+    /** Renewal price per year from the extension list, or the one at the time of the order when the extension is gone. */
+    public function listRenewPrice(): float
+    {
+        return (float) (TldPrice::forDomain($this->domain)?->renew_price ?? $this->recurring_amount);
+    }
+
+    /** What the client pays per year to renew: the price the admin set for this domain, else the list price. */
+    public function renewPrice(): float
+    {
+        return $this->custom_renew_price !== null ? (float) $this->custom_renew_price : $this->listRenewPrice();
     }
 
     public function log(string $message, bool $ok = true): void

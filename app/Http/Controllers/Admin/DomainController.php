@@ -43,7 +43,7 @@ class DomainController extends Controller
             'status' => 'required|in:pending,active,expired,cancelled,failed',
             'registration_date' => 'nullable|date',
             'expiry_date' => 'nullable|date',
-            'recurring_amount' => 'required|numeric|min:0',
+            'custom_renew_price' => 'nullable|numeric|min:1|max:10000000',
             'registrar' => 'nullable|string|max:50',
             'registrar_order_id' => 'nullable|string|max:100',
         ]);
