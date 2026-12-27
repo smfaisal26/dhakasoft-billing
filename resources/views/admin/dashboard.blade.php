@@ -7,7 +7,7 @@
     <form method="POST" action="{{ route('admin.cron.run') }}">@csrf<button class="text-sm border bg-white rounded-lg px-4 py-2" title="রিনিউয়াল ইনভয়েস, রিমাইন্ডার, সাসপেনশন">বিলিং ক্রন এখন চালান</button></form>
 </div>
 <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-    <div class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">এই মাসের আয়</div><div class="text-2xl font-bold text-emerald-600">{{ $m($stats['income_month']) }}</div></div>
+    <div class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">এই মাসের সেল</div><div class="text-2xl font-bold text-emerald-600">{{ $m($stats['income_month']) }}</div></div>
     <a href="{{ route('admin.invoices', ['status' => 'unpaid']) }}" class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">মোট বকেয়া</div><div class="text-2xl font-bold text-amber-600">{{ $m($stats['unpaid_total']) }}</div><div class="text-xs text-rose-600">{{ $stats['overdue_count'] }}টি ওভারডিউ</div></a>
     <a href="{{ route('admin.clients') }}" class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">ক্লায়েন্ট / চালু সার্ভিস</div><div class="text-2xl font-bold">{{ $stats['clients'] }} / {{ $stats['active_services'] }}</div></a>
     <a href="{{ route('admin.tickets') }}" class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">উত্তরের অপেক্ষায় টিকেট</div><div class="text-2xl font-bold">{{ $stats['open_tickets'] }}</div></a>
