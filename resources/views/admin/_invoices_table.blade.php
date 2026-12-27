@@ -8,7 +8,7 @@
             <td class="p-3">{{ $inv->issue_date->format('d M Y') }}</td>
             <td class="p-3">{{ $inv->due_date->format('d M Y') }}</td>
             <td class="p-3">{{ \App\Services\Billing::money($inv->total) }}</td>
-            <td class="p-3">@include('partials.status', ['s' => $inv->isOverdue() ? 'overdue' : $inv->status])</td>
+            <td class="p-3">@include('partials.status', ['s' => $inv->isOverdue() ? 'overdue' : $inv->status])@if($inv->hasReceipt()) <a href="{{ route('admin.invoices.receipt', $inv) }}" class="ml-2 whitespace-nowrap text-indigo-600">মানি রিসিট</a>@endif</td>
         </tr>
     @empty
         <tr><td colspan="6" class="p-6 text-center text-slate-500">কোনো ইনভয়েস নেই।</td></tr>

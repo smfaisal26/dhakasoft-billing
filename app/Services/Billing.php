@@ -263,7 +263,8 @@ class Billing
         }
 
         $this->notify($invoice->user, 'Payment received - '.$invoice->number,
-            "Dear {$invoice->user->name},\n\nThank you! We received payment for invoice {$invoice->number} (".self::money($invoice->total).').');
+            "Dear {$invoice->user->name},\n\nThank you! We received payment for invoice {$invoice->number} (".self::money($invoice->total).').'
+            .($invoice->hasReceipt() ? "\n\nDownload your money receipt: ".route('client.invoices.receipt', $invoice) : ''));
     }
 
     /**

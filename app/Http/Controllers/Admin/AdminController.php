@@ -224,6 +224,13 @@ class AdminController extends Controller
         return view('invoice', ['invoice' => $invoice->load('items', 'payments', 'user'), 'admin' => true]);
     }
 
+    public function receipt(Invoice $invoice)
+    {
+        abort_unless($invoice->hasReceipt(), 404);
+
+        return view('receipt', ['invoice' => $invoice->load('items', 'payments', 'user'), 'admin' => true]);
+    }
+
     public function invoiceForm(Request $request)
     {
         return view('admin.invoice-form', ['clients' => User::where('role', 'client')->orderBy('name')->get(), 'selected' => $request->query('user')]);
