@@ -19,6 +19,7 @@
 @php($menu = ! auth()->check() ? [] : ($admin
     ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
+@php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
 @php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))
 @php($smsMenu = ! $menu ? [] : ($admin
     ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'রেট ও সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
@@ -26,6 +27,12 @@
 @php($smsOpen = request()->routeIs('*.sms.*'))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
 <div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
+@if($clientLogin)
+<div class="no-print bg-amber-400 text-slate-900 px-4 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm lg:sticky lg:top-0 lg:z-20">
+    <span>আপনি <b>{{ auth()->user()->name }}</b>-এর ক্লায়েন্ট প্যানেলে আছেন</span>
+    <form method="POST" action="{{ route('client-login.stop') }}">@csrf<button class="bg-slate-900 text-white rounded-lg px-3 py-1.5 font-semibold">↩ অ্যাডমিনে ফিরুন</button></form>
+</div>
+@endif
 <header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'border-slate-900' : 'border-indigo-700' }} bg-white border-b-4 sticky top-0 z-30 shadow">
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
         @if($menu)
@@ -78,6 +85,7 @@
         @else
             <a href="{{ route('client.profile') }}" class="block text-indigo-600">👤 আমার প্রোফাইল</a>
         @endif
+        @if($clientLogin)<form method="POST" action="{{ route('client-login.stop') }}">@csrf<button class="text-indigo-600">↩ অ্যাডমিনে ফিরুন</button></form>@endif
         <form method="POST" action="{{ route('logout') }}">@csrf<button class="w-full bg-rose-50 text-rose-700 rounded-lg py-2 font-semibold">লগআউট</button></form>
     </div>
 </aside>
