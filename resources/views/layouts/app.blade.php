@@ -138,16 +138,20 @@
 </main>
 @php($supportEmail = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @php($officeAddress = \App\Models\Setting::get('company_address'))
-<footer class="no-print border-t bg-white {{ $front ? '' : 'mt-10' }}">
+@if($en)
+@include('partials.website-footer')
+@else
+<footer class="no-print border-t bg-white mt-10">
     <div class="max-w-7xl mx-auto px-4 py-6 grid gap-4 sm:grid-cols-3 text-sm text-slate-600">
-        <div><div class="font-semibold text-slate-800">{{ $company }}</div><div class="text-xs mt-1">&copy; {{ date('Y') }} {{ $en ? 'All rights reserved' : 'সর্বস্বত্ব সংরক্ষিত' }}</div></div>
+        <div><div class="font-semibold text-slate-800">{{ $company }}</div><div class="text-xs mt-1">&copy; {{ date('Y') }} সর্বস্বত্ব সংরক্ষিত</div></div>
         <div class="space-y-1">
-            @if($helpline)<div>{{ $en ? 'Helpline:' : 'হেল্পলাইন:' }} <a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="text-indigo-600">{{ $helpline }}</a></div>@endif
-            @if($supportEmail)<div>{{ $en ? 'Email:' : 'ইমেইল:' }} <a href="mailto:{{ $supportEmail }}" class="text-indigo-600">{{ $supportEmail }}</a></div>@endif
+            @if($helpline)<div>হেল্পলাইন: <a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="text-indigo-600">{{ $helpline }}</a></div>@endif
+            @if($supportEmail)<div>ইমেইল: <a href="mailto:{{ $supportEmail }}" class="text-indigo-600">{{ $supportEmail }}</a></div>@endif
         </div>
-        @if($officeAddress)<div><div class="font-semibold text-slate-800">{{ $en ? 'Office Address' : 'অফিসের ঠিকানা' }}</div><div class="whitespace-pre-line">{{ $officeAddress }}</div></div>@endif
+        @if($officeAddress)<div><div class="font-semibold text-slate-800">অফিসের ঠিকানা</div><div class="whitespace-pre-line">{{ $officeAddress }}</div></div>@endif
     </div>
 </footer>
+@endif
 </div>
 </body>
 </html>
