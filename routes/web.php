@@ -22,6 +22,7 @@ use App\Http\Middleware\SmsAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home')->middleware(ClientMenuAccess::class);
+Route::get('/{section}', [HomeController::class, 'packages'])->whereIn('section', array_keys(HomeController::PAGES))->name('packages')->middleware(ClientMenuAccess::class);
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 Route::middleware('guest')->group(function () {

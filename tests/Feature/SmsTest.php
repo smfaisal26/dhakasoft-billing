@@ -211,7 +211,12 @@ class SmsTest extends TestCase
         Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);
         Product::create(['name' => 'Basic Plan', 'type' => Product::HOSTING, 'price_monthly' => 200, 'active' => true]);
 
-        $this->get(route('home'))->assertOk()->assertSeeInOrder(['Hosting প্যাকেজ', 'Basic Plan', 'Bulk SMS প্যাকেজ', 'Super Pack', 'অন্যান্য সার্ভিস', 'Shop Site']);
+        $this->get(route('home'))->assertOk()->assertSeeInOrder(['Hosting প্যাকেজ', 'Basic Plan', 'Bulk SMS প্যাকেজ', 'Super Pack', 'অন্যান্য সার্ভিস', 'Shop Site'])
+            ->assertSee(route('packages', 'hosting'))->assertSee(route('packages', 'bulk-sms'));
+        auth()->logout();
+        $this->get('/hosting')->assertOk()->assertSee('Basic Plan')->assertDontSee('Super Pack')->assertDontSee('Shop Site');
+        $this->get('/bulk-sms')->assertOk()->assertSee('Super Pack')->assertDontSee('Basic Plan')->assertDontSee('Shop Site');
+        $this->get('/unknown')->assertNotFound();
     }
 
     public function test_paid_package_adds_the_money_once_and_gives_its_rate(): void

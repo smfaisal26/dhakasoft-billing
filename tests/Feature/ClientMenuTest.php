@@ -56,6 +56,7 @@ class ClientMenuTest extends TestCase
         foreach (['client.domains', 'client.tickets', 'client.tickets.create', 'client.invoices', 'domains.search', 'home'] as $closed) {
             $this->get(route($closed))->assertRedirect(route('client.dashboard'));
         }
+        $this->get(route('packages', 'hosting'))->assertRedirect(route('client.dashboard'));
         $this->get(route('client.order', $product))->assertRedirect(route('client.dashboard'));
         $this->post(route('client.order', $product), ['billing_cycle' => 'monthly', 'domain' => 'rahim.com'])->assertForbidden();
         $this->post(route('client.domains.order'), ['domain' => 'rahim.com', 'years' => 1])->assertForbidden();
