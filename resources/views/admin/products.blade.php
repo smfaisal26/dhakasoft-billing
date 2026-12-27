@@ -9,8 +9,12 @@
     @forelse($products as $p)
         <tr class="border-t hover:bg-slate-50">
             <td class="p-3"><a class="text-indigo-600" href="{{ route('admin.products.edit', $p) }}">{{ $p->name }}</a></td><td class="p-3">{{ $p->typeLabel() }}</td>
+            @if($p->isSmsPack())
+            <td class="p-3" colspan="2">{{ \App\Services\Billing::money($p->price_once) }} <span class="text-slate-500">({{ number_format($p->smsQuantity()) }} SMS, {{ $p->smsRateLabel() }}/SMS)</span></td>
+            @else
             <td class="p-3">{{ $p->price_monthly !== null ? \App\Services\Billing::money($p->price_monthly) : '-' }}</td>
             <td class="p-3">{{ $p->price_yearly !== null ? \App\Services\Billing::money($p->price_yearly) : '-' }}</td>
+            @endif
             <td class="p-3">{{ \App\Services\Billing::money($p->setup_fee) }}</td><td class="p-3">{{ $p->services_count }}</td>
             <td class="p-3">@include('partials.status', ['s' => $p->active ? 'active' : 'inactive'])</td>
         </tr>

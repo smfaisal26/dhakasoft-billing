@@ -41,6 +41,9 @@ class Billing
     {
         $cycles = $product->cycles();
         abort_unless(isset($cycles[$cycle]), 422, 'Invalid billing cycle');
+        if ($product->isSmsPack()) {
+            return $this->orderSmsPack($user, $product);
+        }
 
         $invoice = DB::transaction(function () use ($user, $product, $cycle, $domain, $cycles, $coupon) {
             // Re-read under a lock so two orders cannot both take a coupon's last use.
@@ -140,12 +143,27 @@ class Billing
         return $this->settleIfFree($invoice);
     }
 
+    /** Invoice for a Bulk SMS package. Paying it adds the money and gives the client the package's rate. */
+    private function orderSmsPack(User $user, Product $product): Invoice
+    {
+        abort_if($user->sms_parent_id !== null, 422, 'This client gets SMS balance from their reseller.');
+
+        return $this->createInvoice($user, [[
+            'description' => "{$product->name} - Bulk SMS ({$product->smsKind()})",
+            'quantity' => round((float) $product->price_once / (float) $product->sms_rate, 2),
+            'rate' => $product->sms_rate,
+            'amount' => $product->price_once,
+            'sms_topup' => true,
+            'sms_pack' => $product->smsKind(),
+        ]], Carbon::today());
+    }
+
     /** Invoice that adds money to the client's SMS balance when it is paid. */
     public function orderSmsTopup(User $user, float $amount): Invoice
     {
         $open = Invoice::where('user_id', $user->id)->where('status', 'unpaid')->where('total', $amount)
             ->whereHas('items', fn ($q) => $q->where('sms_topup', true))
-            ->whereDoesntHave('items', fn ($q) => $q->where('sms_topup', false)->orWhereNotNull('service_id'))->first();
+            ->whereDoesntHave('items', fn ($q) => $q->where('sms_topup', false)->orWhereNotNull('service_id')->orWhereNotNull('sms_pack'))->first();
 
         return $open ?? $this->createInvoice($user, [['sms_topup' => true, 'description' => 'Bulk SMS balance', 'amount' => $amount]], Carbon::today());
     }

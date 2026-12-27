@@ -185,6 +185,66 @@ class SmsTest extends TestCase
         $this->assertBalance(0, $this->client);
     }
 
+    /** @param  array<string, mixed>  $attributes */
+    private function pack(array $attributes = []): Product
+    {
+        return Product::create($attributes + ['name' => 'Super Pack', 'type' => Product::SMS, 'price_once' => 125000, 'sms_rate' => 0.25, 'sms_validity' => '3 Years (Carry Forward)', 'description' => 'No Hidden Charge: All Included', 'requires_domain' => false, 'active' => true]);
+    }
+
+    public function test_admin_creates_a_package_and_the_store_shows_its_card(): void
+    {
+        $form = ['name' => 'Super Pack', 'type' => 'sms', 'price_once' => '125000', 'sms_rate' => '0.25', 'sms_masking' => '0', 'sms_validity' => '3 Years (Carry Forward)', 'description' => 'No Hidden Charge: All Included', 'active' => '1'];
+        $this->actingAs($this->admin())->post(route('admin.products.store'), ['sms_rate' => ''] + $form)->assertSessionHasErrors('sms_rate');
+        $this->actingAs($this->admin())->post(route('admin.products.store'), $form)->assertRedirect(route('admin.products'));
+        $this->actingAs($this->admin())->get(route('admin.products'))->assertOk()->assertSee('500,000 SMS');
+
+        foreach ([route('home'), route('client.sms.topup')] as $page) {
+            $this->actingAs($this->client)->get($page)->assertOk()->assertSeeInOrder(['Super Pack', 'non-masking', '0.25', '/sms', '125,000', '500,000', '3 Years (Carry Forward)', 'No Hidden Charge', 'All Included']);
+        }
+    }
+
+    public function test_paid_package_adds_the_money_once_and_gives_its_rate(): void
+    {
+        $pack = $this->pack();
+        $this->actingAs($this->client)->get(route('client.order', $pack))->assertOk();
+        $this->post(route('client.order.store', $pack), ['billing_cycle' => 'once'])->assertRedirect(route('client.invoices.show', $invoice = Invoice::sole()));
+        $this->assertDatabaseCount('services', 0);
+        $this->assertNull($this->client->fresh()->sms_rate);
+        $this->assertNotSame($invoice->id, app(Billing::class)->orderSmsTopup($this->client, 125000)->id);
+
+        $pack->update(['sms_rate' => 0.9]);
+        app(Billing::class)->markInvoicePaid($invoice);
+        app(Billing::class)->markInvoicePaid($invoice->fresh());
+
+        $this->assertBalance(125000, $this->client);
+        $this->assertSame([SmsMoney::toUnits('0.25'), null], [$this->client->fresh()->sms_rate, $this->client->fresh()->sms_masking_rate]);
+    }
+
+    public function test_package_never_raises_a_rate_and_masking_has_its_own(): void
+    {
+        $this->client->forceFill(['sms_rate' => SmsMoney::toUnits('0.2')])->save();
+        $billing = app(Billing::class);
+
+        $billing->markInvoicePaid($billing->placeOrder($this->client, $this->pack(), 'once', null));
+        $billing->markInvoicePaid($billing->placeOrder($this->client, $this->pack(['sms_rate' => 0.6, 'sms_masking' => true]), 'once', null));
+
+        $this->assertSame([SmsMoney::toUnits('0.2'), SmsMoney::toUnits('0.6')], [$this->client->fresh()->sms_rate, $this->client->fresh()->sms_masking_rate]);
+    }
+
+    public function test_admin_orders_a_package_but_a_resellers_client_cannot_have_one(): void
+    {
+        $pack = $this->pack();
+        $order = fn (User $user) => $this->actingAs($this->admin())->post(route('admin.clients.services.store', $user), ['product_id' => $pack->id, 'billing_cycle' => 'monthly']);
+        $order($this->client)->assertSessionHas('ok');
+
+        $reseller = $this->makeUser('Reseller', 0, ['sms_role' => 'reseller']);
+        $child = $this->makeUser('Child', 0, ['sms_parent_id' => $reseller->id]);
+        $order($child)->assertSessionHas('err');
+        $this->actingAs($child)->get(route('home'))->assertOk()->assertDontSee('Super Pack');
+        $this->actingAs($child)->post(route('client.order.store', $pack), ['billing_cycle' => 'once'])->assertNotFound();
+        $this->assertDatabaseCount('invoices', 1);
+    }
+
     public function test_topup_does_not_reuse_an_invoice_with_other_lines(): void
     {
         $billing = app(Billing::class);

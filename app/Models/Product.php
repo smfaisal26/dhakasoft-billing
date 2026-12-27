@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Sms\SmsMoney;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,14 +22,17 @@ class Product extends Model
         'service' => 'অন্যান্য সার্ভিস',
     ];
 
-    protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'setup_fee', 'requires_domain', 'active', 'sort'];
+    protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'price_once', 'setup_fee', 'requires_domain', 'active', 'sort', 'sms_rate', 'sms_masking', 'sms_validity'];
 
     protected function casts(): array
     {
         return [
             'price_monthly' => 'decimal:2',
             'price_yearly' => 'decimal:2',
+            'price_once' => 'decimal:2',
             'setup_fee' => 'decimal:2',
+            'sms_rate' => 'decimal:4',
+            'sms_masking' => 'boolean',
             'requires_domain' => 'boolean',
             'active' => 'boolean',
         ];
@@ -37,6 +41,46 @@ class Product extends Model
     public function typeLabel(): string
     {
         return self::TYPES[$this->type] ?? $this->type;
+    }
+
+    /** A Bulk SMS package is paid once and has its own rate per SMS. Older Bulk SMS products renew instead. */
+    public function isSmsPack(): bool
+    {
+        return $this->type === self::SMS && (float) $this->sms_rate > 0 && $this->price_once !== null;
+    }
+
+    /** A reseller's client gets SMS balance from the reseller, so packages are not for them. */
+    public function isOpenTo(?User $user): bool
+    {
+        return ! $this->isSmsPack() || $user?->sms_parent_id === null;
+    }
+
+    /** How many SMS the recharge amount buys at the package's rate. */
+    public function smsQuantity(): int
+    {
+        return intdiv(SmsMoney::toUnits((string) $this->price_once), SmsMoney::toUnits((string) $this->sms_rate));
+    }
+
+    public function smsRateLabel(): string
+    {
+        return SmsMoney::format(SmsMoney::toUnits((string) $this->sms_rate));
+    }
+
+    public function smsKind(): string
+    {
+        return $this->sms_masking ? 'masking' : 'non-masking';
+    }
+
+    /**
+     * The description as rows of a package card. "Label: value" lines become a label and a value.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    public function descriptionRows(): array
+    {
+        $lines = array_filter(array_map('trim', explode("\n", (string) $this->description)), 'filled');
+
+        return array_values(array_map(fn (string $line): array => array_map('trim', explode(':', $line, 2)) + [1 => ''], $lines));
     }
 
     public function server(): BelongsTo
@@ -52,6 +96,9 @@ class Product extends Model
     /** @return array<string, float> available cycle => price */
     public function cycles(): array
     {
+        if ($this->isSmsPack()) {
+            return ['once' => (float) $this->price_once];
+        }
         $c = [];
         if ($this->price_monthly !== null) {
             $c['monthly'] = (float) $this->price_monthly;
