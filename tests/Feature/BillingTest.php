@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\HomeController;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
@@ -170,6 +171,57 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.tickets.reply', $ticket), ['message' => 'Fixed'])->assertRedirect();
         $this->assertSame('answered', $ticket->fresh()->status);
         $this->assertCount(2, $ticket->replies);
+    }
+
+    public function test_visitors_and_admins_get_the_front_page_and_clients_the_order_page(): void
+    {
+        Setting::put(['company_phone' => '01700000000']);
+        $this->get(route('home'))->assertOk()->assertSeeInOrder(['01700000000', 'Our Services', 'SEO'])
+            ->assertSee(route('packages', 'hosting'))->assertSee(route('services.show', 'seo'))->assertDontSee(route('admin.dashboard'));
+        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertDontSee('Our Services')->assertSee('Business Hosting');
+        $this->actingAs($this->admin)->get(route('home'))->assertOk()->assertSee('Our Services')->assertSee(route('admin.dashboard'));
+    }
+
+    public function test_the_public_website_is_in_english(): void
+    {
+        $urls = [route('home'), '/hosting', '/bulk-sms', '/domains', '/domains?q=-', route('login'), route('register'), ...array_map(fn (string $service): string => route('services.show', $service), HomeController::servicePages())];
+        foreach ($urls as $url) {
+            $this->assertDoesNotMatchRegularExpression('/[\x{0980}-\x{09E5}]/u', $this->get($url)->assertOk()->getContent(), $url);
+        }
+        $this->actingAs($this->client)->get('/hosting')->assertOk()->assertSee('Hosting প্যাকেজ')->assertSee('অর্ডার করুন');
+    }
+
+    public function test_website_domain_shows_the_website_and_sends_the_rest_to_billing(): void
+    {
+        config(['app.url' => 'https://billing.example.com', 'app.website_url' => 'https://example.com']);
+        $billing = 'https://billing.example.com';
+
+        foreach (['https://example.com', 'https://www.example.com'] as $website) {
+            $this->get($website)->assertOk()->assertSee('Our Services');
+            $this->get("{$website}/hosting")->assertOk()->assertSee('Business Hosting');
+            $this->get("{$website}/services/seo")->assertOk();
+            $this->get("{$website}/login")->assertRedirect("{$billing}/login");
+            $this->get("{$website}/domains?q=shop.com")->assertRedirect("{$billing}/domains?q=shop.com");
+            $this->get("{$website}/client/order/1")->assertRedirect("{$billing}/client/order/1");
+        }
+
+        $this->get($billing)->assertRedirect('https://example.com');
+        $this->get("{$billing}/login")->assertOk();
+        $this->actingAs($this->client)->get($billing)->assertOk()->assertSee('Business Hosting')->assertDontSee('Our Services');
+        $this->actingAs($this->admin)->get($billing)->assertRedirect('https://example.com');
+    }
+
+    public function test_every_service_without_packages_has_a_page(): void
+    {
+        Product::create(['name' => 'Shop Site', 'type' => 'website', 'price_yearly' => 9000, 'active' => true]);
+        foreach (HomeController::servicePages() as $service) {
+            $page = $this->get(route('services.show', $service))->assertOk()->assertSee(HomeController::SERVICES[$service]['title']);
+            $service === 'website-development' ? $page->assertSee('Shop Site') : $page->assertDontSee('Shop Site');
+        }
+        foreach (array_keys(HomeController::SERVICES) as $service) {
+            $this->assertFileExists(public_path("images/services/{$service}.jpg"));
+        }
+        $this->get('/services/hosting')->assertNotFound();
     }
 
     public function test_all_pages_render(): void

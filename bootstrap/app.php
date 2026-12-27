@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\WebsiteDomain;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // SSLCommerz posts back cross-site without our CSRF token; requests are verified via its validation API.
         $middleware->validateCsrfTokens(except: ['pay/sslcommerz/*']);
+        $middleware->web(append: [WebsiteDomain::class]);
+        // Before "auth", so that a visitor logs in on the billing domain and not on the website's.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: WebsiteDomain::class);
         $middleware->redirectUsersTo(fn () => auth()->user()?->isAdmin() ? '/admin' : '/client');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

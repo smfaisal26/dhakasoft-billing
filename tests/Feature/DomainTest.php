@@ -57,7 +57,7 @@ class DomainTest extends TestCase
             'rahimshop.net' => ['status' => 'available'],
         ])]);
         $this->get(route('domains.search', ['q' => 'rahimshop.com']))->assertOk()
-            ->assertSee('ইতিমধ্যে রেজিস্টার করা')->assertSee('পাওয়া যাচ্ছে');
+            ->assertSee('Already registered')->assertSee('✓ Available');
     }
 
     public function test_paid_order_registers_domain_through_logicboxes(): void

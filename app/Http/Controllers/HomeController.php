@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\Setting;
+use App\Models\TldPrice;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -10,11 +12,34 @@ use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    /** @var array<string, array{title: string, type: string}> address => the packages listed on that page */
+    /** @var array<string, array{title: string, english: string, type: string}> address => the packages listed on that page */
     public const PAGES = [
-        'hosting' => ['title' => 'Hosting প্যাকেজ', 'type' => Product::HOSTING],
-        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'type' => Product::SMS],
+        'hosting' => ['title' => 'Hosting প্যাকেজ', 'english' => 'Hosting Packages', 'type' => Product::HOSTING],
+        'bulk-sms' => ['title' => 'Bulk SMS প্যাকেজ', 'english' => 'Bulk SMS Packages', 'type' => Product::SMS],
     ];
+
+    /**
+     * The services on the front page. Those with a "route" have a page of packages already, the others get one from "points".
+     *
+     * @var array<string, array{title: string, text: string, route?: array{0: string, 1?: string}, type?: string, points?: list<string>}>
+     */
+    public const SERVICES = [
+        'website-development' => ['title' => 'Website Development', 'text' => 'Websites for businesses, shops and organisations.', 'type' => 'website', 'points' => ['Company and organisation websites', 'Online shops (e-commerce)', 'Designs that fit both mobile and desktop', 'Launch with domain and hosting included']],
+        'software-development' => ['title' => 'Software Development', 'text' => 'Software built around the way you work.', 'points' => ['Billing and invoice software', 'Accounts, stock and sales software', 'Customer and staff management', 'Custom features to match your needs']],
+        'app-development' => ['title' => 'Apps Development', 'text' => 'Mobile apps for your business or service.', 'points' => ['Mobile apps for businesses and shops', 'Ordering and booking apps', 'Apps connected to your website or software', 'Clean, easy-to-use design']],
+        'domain' => ['title' => 'Domain', 'text' => 'Find and register a domain in your business name.', 'route' => ['domains.search']],
+        'hosting' => ['title' => 'Hosting', 'text' => 'cPanel hosting for your website and email.', 'route' => ['packages', 'hosting']],
+        'bulk-sms' => ['title' => 'Bulk SMS', 'text' => 'Send offers and notices to many customers at once.', 'route' => ['packages', 'bulk-sms']],
+        'digital-marketing' => ['title' => 'Digital Marketing', 'text' => 'Reach the right customers online.', 'points' => ['Facebook and Instagram ads', 'Google ads', 'Page and post management', 'Campaign results and reports']],
+        'graphics-video-editing' => ['title' => 'Graphics / Video Editing', 'text' => 'Posts, banners, logos and promotional videos.', 'points' => ['Logo and brand design', 'Social media posts and banners', 'Product and promotional videos', 'Reels and short video editing']],
+        'seo' => ['title' => 'SEO', 'text' => 'Help your website get found on Google.', 'points' => ['Keyword research', 'Page and content optimisation', 'Speed and technical fixes', 'Local search and Google Maps']],
+    ];
+
+    /** @return list<string> the services that are described on a page of their own */
+    public static function servicePages(): array
+    {
+        return array_keys(array_filter(self::SERVICES, fn (array $service): bool => isset($service['points'])));
+    }
 
     public function index(Request $request): View
     {
@@ -23,7 +48,33 @@ class HomeController extends Controller
             ->map(fn (array $page, string $section): array => ['title' => $page['title'], 'url' => route('packages', $section), 'products' => $products->where('type', $page['type'])])
             ->push(['title' => 'অন্যান্য সার্ভিস', 'url' => null, 'products' => $products->whereNotIn('type', array_column(self::PAGES, 'type'))]);
 
-        return view('store', ['sections' => $sections->filter(fn (array $section): bool => $section['products']->isNotEmpty())]);
+        $sections = $sections->filter(fn (array $section): bool => $section['products']->isNotEmpty());
+
+        // Clients come here from their panel to order. Visitors get the company front page, and so do admins, to see it.
+        if ($request->user()?->isAdmin() === false) {
+            return view('store', ['sections' => $sections]);
+        }
+
+        return view('front', [
+            'front' => true,
+            'services' => self::SERVICES,
+            'tlds' => TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get(),
+            'payments' => array_keys(array_filter(['bKash' => Setting::get('bkash_manual_number'), 'Nagad' => Setting::get('nagad_manual_number'), 'Rocket' => Setting::get('rocket_manual_number')])),
+            'clientLogos' => array_map('basename', glob(public_path('images/clients/*.{png,jpg,jpeg,webp,svg}'), GLOB_BRACE) ?: []),
+        ]);
+    }
+
+    /** What a service without packages of its own covers, and how to ask for it. */
+    public function service(Request $request, string $service): View
+    {
+        $details = self::SERVICES[$service];
+
+        return view('service', [
+            'front' => true,
+            'slug' => $service,
+            'service' => $details,
+            'products' => isset($details['type']) ? $this->products($request->user())->where('type', $details['type']) : collect(),
+        ]);
     }
 
     /** One kind of package on a page of its own, with an address that can be shared. */
@@ -31,7 +82,7 @@ class HomeController extends Controller
     {
         $page = self::PAGES[$section];
 
-        return view('packages', ['title' => $page['title'], 'products' => $this->products($request->user())->where('type', $page['type'])]);
+        return view('packages', ['title' => $page[$request->user() ? 'title' : 'english'], 'products' => $this->products($request->user())->where('type', $page['type'])]);
     }
 
     /** @return Collection<int, Product> */

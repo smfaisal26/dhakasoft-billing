@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Website URL
+    |--------------------------------------------------------------------------
+    |
+    | The company website's own domain, when it has one. It shows the front
+    | page and the service pages, and sends every other page to the URL
+    | above. Left empty, the front page stays on the application URL.
+    |
+    */
+
+    'website_url' => env('WEBSITE_URL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |
