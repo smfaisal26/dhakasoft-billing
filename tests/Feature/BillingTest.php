@@ -9,6 +9,7 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\Billing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -170,6 +171,20 @@ class BillingTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.tickets.reply', $ticket), ['message' => 'Fixed'])->assertRedirect();
         $this->assertSame('answered', $ticket->fresh()->status);
         $this->assertCount(2, $ticket->replies);
+    }
+
+    public function test_visitors_and_admins_get_the_front_page_and_clients_the_order_page(): void
+    {
+        $visitorSees = fn () => $this->get(route('home'))->assertOk()->assertSee('আমাদের সার্ভিস')->assertSee('Business Hosting')->assertSee(route('packages', 'hosting'));
+        $visitorSees()->assertSee(route('register'))->assertDontSee(route('admin.dashboard'));
+        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertDontSee('আমাদের সার্ভিস')->assertSee('Business Hosting');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $visitorSees()->assertSee(route('admin.dashboard'));
+
+        Product::query()->delete();
+        TldPrice::query()->delete();
+        auth()->logout();
+        $this->get(route('home'))->assertOk()->assertSee('আমাদের সার্ভিস')->assertDontSee('id="packages"', false);
     }
 
     public function test_all_pages_render(): void

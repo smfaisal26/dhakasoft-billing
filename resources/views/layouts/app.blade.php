@@ -1,4 +1,5 @@
 @php($company = \App\Models\Setting::get('company_name'))
+@php($front = $front ?? false)
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -8,6 +9,7 @@
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
+    @if($front)<script>tailwind.config = { theme: { extend: { colors: { indigo: { 600: '#0b7ba6', 700: '#086488' } } } } };</script>@endif
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Hind Siliguri', system-ui, sans-serif; }
@@ -16,7 +18,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
-@php($menu = ! auth()->check() ? [] : ($admin
+@php($menu = $front || ! auth()->check() ? [] : ($admin
     ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
 @php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
@@ -41,7 +43,18 @@
             </button>
         @endif
         <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
+        @if($front)
+        <nav class="hidden md:flex items-center gap-6 ml-8 font-medium">
+            <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">ডোমেইন</a>
+            <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">হোস্টিং</a>
+            <a href="{{ route('packages', 'bulk-sms') }}" class="hover:text-indigo-700">Bulk SMS</a>
+            <a href="#contact" class="hover:text-indigo-700">যোগাযোগ</a>
+        </nav>
+        @endif
         <div class="flex items-center gap-3 text-sm ml-auto">
+            @if($front && auth()->check())
+                <a href="{{ route('admin.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">অ্যাডমিন প্যানেল</a>
+            @endif
             @guest
                 <a href="{{ route('login') }}">লগইন</a>
                 <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">রেজিস্টার</a>
@@ -109,7 +122,7 @@
     window.matchMedia('(min-width: 1024px)').addEventListener('change', () => toggleDrawer(false));
 </script>
 @endif
-<main class="max-w-7xl mx-auto px-4 py-6">
+<main class="{{ $front ? '' : 'max-w-7xl mx-auto px-4 py-6' }}">
     @if(session('ok'))<div class="no-print mb-4 rounded-lg bg-emerald-100 text-emerald-800 px-4 py-3">{{ session('ok') }}</div>@endif
     @if(session('err'))<div class="no-print mb-4 rounded-lg bg-rose-100 text-rose-800 px-4 py-3">{{ session('err') }}</div>@endif
     @if($errors->any())
@@ -120,7 +133,7 @@
 @php($helpline = \App\Models\Setting::get('company_phone'))
 @php($supportEmail = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @php($officeAddress = \App\Models\Setting::get('company_address'))
-<footer class="no-print border-t bg-white mt-10">
+<footer class="no-print border-t bg-white {{ $front ? '' : 'mt-10' }}">
     <div class="max-w-7xl mx-auto px-4 py-6 grid gap-4 sm:grid-cols-3 text-sm text-slate-600">
         <div><div class="font-semibold text-slate-800">{{ $company }}</div><div class="text-xs mt-1">&copy; {{ date('Y') }} সর্বস্বত্ব সংরক্ষিত</div></div>
         <div class="space-y-1">
