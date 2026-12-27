@@ -9,14 +9,40 @@
             <div><label class="block text-sm mb-1">ডিউ তারিখ</label><input type="date" name="due_date" value="{{ old('due_date', now()->addDays(7)->toDateString()) }}" required class="w-full border rounded-lg px-3 py-2"></div>
         </div>
         <div>
-            <label class="block text-sm mb-1">আইটেম</label>
-            @for($i = 0; $i < 5; $i++)
-                <div class="grid grid-cols-4 gap-2 mb-1"><input name="items[{{ $i }}][description]" value="{{ old("items.$i.description") }}" placeholder="বিবরণ" class="col-span-3 border rounded-lg px-3 py-2"><input name="items[{{ $i }}][amount]" value="{{ old("items.$i.amount") }}" type="number" step="0.01" placeholder="টাকা" class="border rounded-lg px-3 py-2"></div>
-                <label class="flex items-center gap-2 text-sm text-slate-600 mb-3"><input type="checkbox" name="items[{{ $i }}][sms_topup]" value="1" @checked(old("items.$i.sms_topup"))> Bulk SMS: পেইড হলে এই টাকা SMS ব্যালান্সে যোগ হবে</label>
-            @endfor
+            <div class="text-sm mb-1">আইটেম</div>
+            <div id="items" class="space-y-2">
+                @foreach(array_values(old('items', [[]])) as $i => $item)@include('admin._invoice-item', ['i' => $i, 'item' => $item])@endforeach
+            </div>
+            <template id="item-template">@include('admin._invoice-item', ['i' => '__i__', 'item' => []])</template>
+            <p id="sms-hint" hidden class="text-xs text-indigo-700 mt-2">ইনভয়েস পেইড হলে Bulk SMS আইটেমের টাকা ক্লায়েন্টের SMS ব্যালান্সে যোগ হবে।</p>
+            <button type="button" id="add-item" class="mt-2 text-sm font-semibold text-indigo-600">+ আরেকটা আইটেম</button>
         </div>
         <div><label class="block text-sm mb-1">নোট</label><textarea name="notes" class="w-full border rounded-lg px-3 py-2">{{ old('notes') }}</textarea></div>
         <button class="bg-indigo-600 text-white rounded-lg px-6 py-2.5 font-semibold">ইনভয়েস তৈরি</button>
     </form>
 </div>
+<script>
+(() => {
+    const items = document.getElementById('items');
+    let next = items.children.length;
+    const refresh = () => {
+        document.getElementById('sms-hint').hidden = ! items.querySelector('[type=checkbox]:checked');
+        items.querySelectorAll('[data-remove]').forEach(el => el.classList.toggle('invisible', items.children.length === 1));
+    };
+    document.getElementById('add-item').addEventListener('click', () => {
+        items.insertAdjacentHTML('beforeend', document.getElementById('item-template').innerHTML.replaceAll('__i__', next++));
+        refresh();
+        items.lastElementChild.querySelector('input').focus();
+    });
+    items.addEventListener('click', e => {
+        const button = e.target.closest('[data-remove]');
+        if (button) {
+            button.closest('[data-item]').remove();
+            refresh();
+        }
+    });
+    items.addEventListener('change', refresh);
+    refresh();
+})();
+</script>
 @endsection
