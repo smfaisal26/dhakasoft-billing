@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Coupon;
 use App\Models\Invoice;
+use App\Models\Product;
 use App\Models\Setting;
 use App\Models\SmsBlock;
 use App\Models\SmsCampaign;
@@ -135,6 +137,63 @@ class SmsTest extends TestCase
         app(Billing::class)->markInvoicePaid($invoice);
 
         $this->assertBalance(500, $this->client);
+    }
+
+    public function test_paid_manual_invoice_adds_only_its_bulk_sms_lines_once(): void
+    {
+        $this->actingAs($this->admin())->post(route('admin.invoices.store'), ['user_id' => $this->client->id, 'due_date' => '2026-12-30', 'items' => [
+            ['description' => 'Bulk SMS', 'amount' => 1000, 'sms_topup' => '1'],
+            ['description' => 'Bulk SMS setup', 'amount' => 300],
+        ]])->assertSessionHasNoErrors();
+        $invoice = Invoice::sole();
+        $pay = fn (int $amount) => $this->post(route('admin.invoices.pay', $invoice), ['amount' => $amount, 'method' => 'Cash']);
+
+        $pay(500);
+        $this->assertBalance(0, $this->client);
+        $pay(800);
+        $this->assertBalance(1000, $this->client);
+        $pay(1300)->assertStatus(422);
+        app(Billing::class)->markInvoicePaid($invoice);
+
+        $this->assertBalance(1000, $this->client);
+        $this->assertSame(1, SmsTransaction::where('user_id', $this->client->id)->count());
+    }
+
+    public function test_sms_product_adds_the_discounted_price_on_order_and_renewal(): void
+    {
+        $product = Product::create(['name' => 'SMS 500', 'type' => Product::SMS, 'price_monthly' => 500, 'setup_fee' => 100, 'requires_domain' => false, 'active' => true]);
+        $coupon = Coupon::factory()->create(['type' => 'percent', 'value' => 20, 'applies_to' => 'all', 'recurring' => true]);
+        $billing = app(Billing::class);
+
+        $billing->markInvoicePaid($billing->placeOrder($this->client, $product, 'monthly', null, $coupon));
+        $this->assertBalance(400, $this->client);
+
+        $this->travelTo('2027-01-26 12:00:00');
+        $billing->runDaily();
+        $billing->markInvoicePaid(Invoice::latest('id')->first());
+        $this->assertBalance(800, $this->client);
+    }
+
+    public function test_free_sms_order_adds_nothing(): void
+    {
+        $product = Product::create(['name' => 'SMS 500', 'type' => Product::SMS, 'price_monthly' => 500, 'requires_domain' => false, 'active' => true]);
+        $coupon = Coupon::factory()->create(['type' => 'percent', 'value' => 100, 'applies_to' => 'all']);
+
+        $invoice = app(Billing::class)->placeOrder($this->client, $product, 'monthly', null, $coupon);
+
+        $this->assertSame('paid', $invoice->status);
+        $this->assertBalance(0, $this->client);
+    }
+
+    public function test_topup_does_not_reuse_an_invoice_with_other_lines(): void
+    {
+        $billing = app(Billing::class);
+        $mixed = $billing->createInvoice($this->client, [
+            ['description' => 'Hosting', 'amount' => 400],
+            ['description' => 'Bulk SMS', 'amount' => 100, 'sms_topup' => true],
+        ], today());
+
+        $this->assertNotSame($mixed->id, $billing->orderSmsTopup($this->client, 500)->id);
     }
 
     public function test_admin_adds_and_takes_money(): void

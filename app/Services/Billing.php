@@ -66,9 +66,10 @@ class Billing
                 'amount' => $cycles[$cycle],
                 'period_start' => $today,
                 'period_end' => $service->addCycle($today),
+                'sms_topup' => $product->type === Product::SMS,
             ]];
             if ($coupon && ($line = $coupon->invoiceItem((float) $cycles[$cycle]))) {
-                $items[] = $line;
+                $items[] = $line + ['sms_topup' => $product->type === Product::SMS];
                 $coupon->increment('uses');
             }
             if ((float) $product->setup_fee > 0) {
@@ -143,7 +144,8 @@ class Billing
     public function orderSmsTopup(User $user, float $amount): Invoice
     {
         $open = Invoice::where('user_id', $user->id)->where('status', 'unpaid')->where('total', $amount)
-            ->whereHas('items', fn ($q) => $q->where('sms_topup', true))->first();
+            ->whereHas('items', fn ($q) => $q->where('sms_topup', true))
+            ->whereDoesntHave('items', fn ($q) => $q->where('sms_topup', false)->orWhereNotNull('service_id'))->first();
 
         return $open ?? $this->createInvoice($user, [['sms_topup' => true, 'description' => 'Bulk SMS balance', 'amount' => $amount]], Carbon::today());
     }
@@ -229,9 +231,7 @@ class Billing
                 $service->update($updates);
             }
 
-            foreach ($invoice->items()->where('sms_topup', true)->get() as $item) {
-                $this->smsWallet->applyTopup($item, $invoice->user, $invoice->number);
-            }
+            $this->smsWallet->applyTopup($invoice);
 
             return true;
         });
@@ -316,9 +316,10 @@ class Billing
                 'amount' => $service->price,
                 'period_start' => $start,
                 'period_end' => $end,
+                'sms_topup' => $service->product->type === Product::SMS,
             ]];
             if ($service->coupon?->active && ($line = $service->coupon->invoiceItem((float) $service->price))) {
-                $items[] = $line;
+                $items[] = $line + ['sms_topup' => $service->product->type === Product::SMS];
             }
             $this->settleIfFree($this->createInvoice($service->user, $items, $start->copy()));
             $stats['invoices']++;

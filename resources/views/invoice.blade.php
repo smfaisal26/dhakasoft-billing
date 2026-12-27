@@ -47,6 +47,9 @@
 
 <div class="no-print space-y-6">
 @if($admin)
+    @if($invoice->status === 'unpaid' && $invoice->smsTopupAmount() > 0)
+    <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm">পেইড হলে <b>{{ $m($invoice->smsTopupAmount()) }}</b> ক্লায়েন্টের SMS ব্যালান্সে যোগ হবে।</div>
+    @endif
     @if($invoice->status === 'unpaid')
     <div class="bg-white rounded-xl shadow p-6">
         <h3 class="font-semibold mb-3">পেমেন্ট যোগ করুন</h3>
