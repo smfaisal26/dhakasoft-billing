@@ -23,14 +23,14 @@
         <div class="text-right"><div><span class="text-slate-500">Invoice Date:</span> {{ $invoice->issue_date->format('d M Y') }}</div><div><span class="text-slate-500">Due Date:</span> {{ $invoice->due_date->format('d M Y') }}</div>@if($invoice->paid_at)<div><span class="text-slate-500">Paid:</span> {{ $invoice->paid_at->format('d M Y') }}</div>@endif</div>
     </div>
     <table class="w-full text-sm mt-8">
-        <thead class="bg-slate-50"><tr><th class="p-3 text-left">Description</th><th class="p-3 text-right">Amount</th></tr></thead>
+        <thead class="bg-slate-50"><tr><th class="py-3 px-1 sm:px-3 text-left">Description</th><th class="py-3 px-1 sm:px-3 text-right">Qty</th><th class="py-3 px-1 sm:px-3 text-right">Rate</th><th class="py-3 px-1 sm:px-3 text-right">Amount</th></tr></thead>
         <tbody>
-        @foreach($invoice->items as $item)<tr class="border-t"><td class="p-3">{{ $item->description }}</td><td class="p-3 text-right">{{ $m($item->amount) }}</td></tr>@endforeach
+        @foreach($invoice->items as $item)<tr class="border-t"><td class="py-3 px-1 sm:px-3 break-words">{{ $item->description }}</td><td class="py-3 px-1 sm:px-3 text-right">{{ $item->quantityLabel() }}</td><td class="py-3 px-1 sm:px-3 text-right">{{ $item->rateLabel() }}</td><td class="py-3 px-1 sm:px-3 text-right">{{ $m($item->amount) }}</td></tr>@endforeach
         </tbody>
         <tfoot>
-            <tr class="border-t font-semibold"><td class="p-3 text-right">Total</td><td class="p-3 text-right">{{ $m($invoice->total) }}</td></tr>
-            <tr><td class="p-3 text-right text-slate-500">Paid</td><td class="p-3 text-right">{{ $m($paid) }}</td></tr>
-            <tr class="text-lg font-bold"><td class="p-3 text-right">Balance Due</td><td class="p-3 text-right">{{ $m($balance) }}</td></tr>
+            <tr class="border-t font-semibold"><td colspan="3" class="py-3 px-1 sm:px-3 text-right">Total</td><td class="py-3 px-1 sm:px-3 text-right">{{ $m($invoice->total) }}</td></tr>
+            <tr><td colspan="3" class="py-3 px-1 sm:px-3 text-right text-slate-500">Paid</td><td class="py-3 px-1 sm:px-3 text-right">{{ $m($paid) }}</td></tr>
+            <tr class="text-lg font-bold"><td colspan="3" class="py-3 px-1 sm:px-3 text-right">Balance Due</td><td class="py-3 px-1 sm:px-3 text-right">{{ $m($balance) }}</td></tr>
         </tfoot>
     </table>
     @if($invoice->notes)<p class="text-sm text-slate-600 mt-4 whitespace-pre-line">{{ $invoice->notes }}</p>@endif
