@@ -11,7 +11,8 @@
         <div>
             <label class="block text-sm mb-1">আইটেম</label>
             @for($i = 0; $i < 5; $i++)
-                <div class="grid grid-cols-4 gap-2 mb-2"><input name="items[{{ $i }}][description]" value="{{ old("items.$i.description") }}" placeholder="বিবরণ" class="col-span-3 border rounded-lg px-3 py-2"><input name="items[{{ $i }}][amount]" value="{{ old("items.$i.amount") }}" type="number" step="0.01" placeholder="টাকা" class="border rounded-lg px-3 py-2"></div>
+                <div class="grid grid-cols-4 gap-2 mb-1"><input name="items[{{ $i }}][description]" value="{{ old("items.$i.description") }}" placeholder="বিবরণ" class="col-span-3 border rounded-lg px-3 py-2"><input name="items[{{ $i }}][amount]" value="{{ old("items.$i.amount") }}" type="number" step="0.01" placeholder="টাকা" class="border rounded-lg px-3 py-2"></div>
+                <label class="flex items-center gap-2 text-sm text-slate-600 mb-3"><input type="checkbox" name="items[{{ $i }}][sms_topup]" value="1" @checked(old("items.$i.sms_topup"))> Bulk SMS: পেইড হলে এই টাকা SMS ব্যালান্সে যোগ হবে</label>
             @endfor
         </div>
         <div><label class="block text-sm mb-1">নোট</label><textarea name="notes" class="w-full border rounded-lg px-3 py-2">{{ old('notes') }}</textarea></div>

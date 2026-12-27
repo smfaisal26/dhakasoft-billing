@@ -2,7 +2,7 @@
 
 namespace App\Services\Sms;
 
-use App\Models\InvoiceItem;
+use App\Models\Invoice;
 use App\Models\SmsTransaction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -45,12 +45,13 @@ class SmsWallet
         });
     }
 
-    /** Add the money of a paid top-up invoice line. */
-    public function applyTopup(InvoiceItem $item, User $user, string $invoiceNumber): void
+    /** Add the Bulk SMS money of a paid invoice, once. */
+    public function applyTopup(Invoice $invoice): void
     {
-        if (! $item->sms_topup || SmsTransaction::where('invoice_item_id', $item->id)->exists()) {
+        $lines = $invoice->items()->where('sms_topup', true)->orderBy('id')->pluck('id');
+        if ($lines->isEmpty() || SmsTransaction::whereIn('invoice_item_id', $lines)->exists()) {
             return;
         }
-        $this->change($user, SmsMoney::toUnits($item->amount), 'topup', "ইনভয়েস {$invoiceNumber}", ['invoice_item_id' => $item->id]);
+        $this->change($invoice->user, SmsMoney::toUnits($invoice->smsTopupAmount()), 'topup', "ইনভয়েস {$invoice->number}", ['invoice_item_id' => $lines->first()]);
     }
 }

@@ -238,9 +238,10 @@ class AdminController extends Controller
             'items' => 'required|array|min:1',
             'items.*.description' => 'nullable|string|max:255',
             'items.*.amount' => 'nullable|numeric',
+            'items.*.sms_topup' => 'nullable|boolean',
         ]);
         $items = collect($data['items'])->filter(fn ($i) => filled($i['description'] ?? null) && filled($i['amount'] ?? null))
-            ->map(fn ($i) => ['description' => $i['description'], 'amount' => $i['amount']])->values()->all();
+            ->map(fn ($i) => ['description' => $i['description'], 'amount' => $i['amount'], 'sms_topup' => (bool) ($i['sms_topup'] ?? false)])->values()->all();
         if (! $items) {
             return back()->withInput()->withErrors(['items' => 'অন্তত একটি আইটেম দিন।']);
         }
