@@ -18,8 +18,15 @@
     @if($en)
     @foreach([400, 700] as $weight)<link rel="preload" href="{{ asset("assets/fonts/hind-siliguri-latin-{$weight}.woff2") }}" as="font" type="font/woff2" crossorigin>@endforeach
 
-    @endif
+    {{-- Visitors get the styles inside the page: the server is far away, and a separate file costs one more round trip before anything shows. --}}
+    <style>{!! str_replace('url(fonts/', 'url('.asset('assets/fonts').'/', file_get_contents(public_path('assets/app.css'))) !!}</style>
+    @else
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
+    @endif
+    @if($seo ?? null)
+    {{-- Fetches a page of the website when the visitor points at its link, so that it opens at once. --}}
+    <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/","/hosting","/bulk-sms","/domains","/services/*"{!! $hasBlog ? ',"/blog","/blog/*"' : '' !!}]},"eagerness":"moderate"}]}</script>
+    @endif
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
