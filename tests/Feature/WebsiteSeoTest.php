@@ -78,7 +78,7 @@ class WebsiteSeoTest extends TestCase
 
     public function test_pages_load_their_styles_fonts_and_pictures_from_this_site(): void
     {
-        foreach (['/', '/services/seo', '/login'] as $path) {
+        foreach (['/', '/services/seo', '/hosting'] as $path) {
             $html = $this->get('https://example.com'.$path)->assertOk()->getContent();
             preg_match_all('#<(?:script|link rel="(?:stylesheet|preload|preconnect)")[^>]*(?:src|href)="([^"]+)"#', $html, $files);
             preg_match_all('#(https://example\.com/images/services/[^\s">]+)#', $html, $pictures);
