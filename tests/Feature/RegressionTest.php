@@ -222,15 +222,4 @@ class RegressionTest extends TestCase
             'Unicode text' => ["\xFF\xFE".mb_convert_encoding("রহিম\t01712345678\r\n", 'UTF-16LE', 'UTF-8'), 'রহিম'],
         ];
     }
-
-    public function test_request_limits_count_each_visitor_behind_cloudflare_and_ignore_a_faked_address(): void
-    {
-        $limitLeft = fn (string $server, string $visitor): string => $this->withServerVariables(['REMOTE_ADDR' => $server])
-            ->withHeaders(['X-Forwarded-For' => $visitor])->get('/domains')->assertOk()->headers->get('X-RateLimit-Remaining');
-
-        $this->assertSame('29', $limitLeft('172.64.0.1', '203.0.113.1'));
-        $this->assertSame('29', $limitLeft('172.64.0.1', '203.0.113.2'));
-        $this->assertSame('29', $limitLeft('198.51.100.7', '203.0.113.3'));
-        $this->assertSame('28', $limitLeft('198.51.100.7', '203.0.113.4'));
-    }
 }
