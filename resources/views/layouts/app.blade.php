@@ -5,7 +5,7 @@
 @php($helpline = \App\Models\Setting::get('company_phone'))
 @php($phoneIcon = '<svg class="w-5 h-5 text-[#c2410c]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.300 0 .7-.2 1l-2.300 2.200Z"/></svg>')
 <!DOCTYPE html>
-<html lang="{{ $en ? 'en' : 'bn' }}">
+<html lang="{{ $en ? 'en' : 'bn' }}"@if($front) class="website"@endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,15 +13,11 @@
     @include('partials.seo')
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
-    @if($front)<script>tailwind.config = { theme: { extend: { colors: { indigo: { 600: '#0b7ba6', 700: '#086488' } } } } };</script>@endif
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Hind Siliguri', system-ui, sans-serif; }
-        @media print { .no-print { display: none !important; } body { background: #fff; } }
-    </style>
+    @if($en)
+    @foreach([400, 700] as $weight)<link rel="preload" href="{{ asset("assets/fonts/hind-siliguri-latin-{$weight}.woff2") }}" as="font" type="font/woff2" crossorigin>@endforeach
+
+    @endif
+    <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))

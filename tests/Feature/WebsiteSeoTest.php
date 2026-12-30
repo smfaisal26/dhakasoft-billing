@@ -75,4 +75,18 @@ class WebsiteSeoTest extends TestCase
         $this->assertSame('01700000000', $company['telephone']);
         $this->assertArrayNotHasKey('email', $company);
     }
+
+    public function test_pages_load_their_styles_fonts_and_pictures_from_this_site(): void
+    {
+        foreach (['/', '/services/seo', '/login'] as $path) {
+            $html = $this->get('https://example.com'.$path)->assertOk()->getContent();
+            preg_match_all('#<(?:script|link rel="(?:stylesheet|preload|preconnect)")[^>]*(?:src|href)="([^"]+)"#', $html, $files);
+            preg_match_all('#(https://example\.com/images/services/[^\s">]+)#', $html, $pictures);
+            $this->assertNotEmpty($files[1]);
+            foreach ([...$files[1], ...$pictures[1]] as $url) {
+                $this->assertStringStartsWith('https://example.com/', $url);
+                $this->assertFileExists(public_path(trim(parse_url($url, PHP_URL_PATH), '/')));
+            }
+        }
+    }
 }
