@@ -5,9 +5,11 @@ use App\Http\Controllers\Admin\ClientLoginController as CL;
 use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
+use App\Http\Controllers\Admin\PostController as PO;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\Admin\SmsController as SA;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\Client\ClientController as C;
 use App\Http\Controllers\Client\DomainController as D;
 use App\Http\Controllers\Client\SmsContactController as SG;
@@ -25,6 +27,8 @@ Route::get('/', [HomeController::class, 'index'])->name('home')->middleware(Clie
 Route::get('/sitemap.xml', [HomeController::class, 'sitemap'])->name('sitemap');
 Route::get('/{section}', [HomeController::class, 'packages'])->whereIn('section', array_keys(HomeController::PAGES))->name('packages')->middleware(ClientMenuAccess::class);
 Route::get('/services/{service}', [HomeController::class, 'service'])->whereIn('service', HomeController::servicePages())->name('services.show');
+Route::get('/blog', [BlogController::class, 'index'])->name('blog');
+Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 Route::middleware('guest')->group(function () {
@@ -141,6 +145,12 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/coupons/{coupon}/edit', [CP::class, 'form'])->name('coupons.edit');
     Route::post('/coupons/{coupon}', [CP::class, 'save'])->name('coupons.update');
     Route::post('/coupons/{coupon}/delete', [CP::class, 'delete'])->name('coupons.delete');
+    Route::get('/posts', [PO::class, 'index'])->name('posts');
+    Route::get('/posts/new', [PO::class, 'form'])->name('posts.create');
+    Route::post('/posts', [PO::class, 'save'])->name('posts.store');
+    Route::get('/posts/{post}/edit', [PO::class, 'form'])->name('posts.edit');
+    Route::post('/posts/{post}', [PO::class, 'save'])->name('posts.update');
+    Route::post('/posts/{post}/delete', [PO::class, 'delete'])->name('posts.delete');
     Route::get('/servers', [S::class, 'index'])->name('servers');
     Route::get('/servers/new', [S::class, 'form'])->name('servers.create');
     Route::post('/servers', [S::class, 'save'])->name('servers.store');

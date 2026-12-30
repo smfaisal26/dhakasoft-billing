@@ -23,6 +23,7 @@
                 <li><a href="{{ route('login') }}" class="{{ $link }}">Login</a></li>
                 <li><a href="{{ route('register') }}" class="{{ $link }}">Register</a></li>
                 <li><a href="{{ route('client.tickets') }}" class="{{ $link }}">Support</a></li>
+                @if($hasBlog)<li><a href="{{ route('blog') }}" class="{{ $link }}">Blog</a></li>@endif
             </ul>
         </nav>
         <div>

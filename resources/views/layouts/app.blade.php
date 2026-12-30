@@ -2,6 +2,8 @@
 @php($front = $front ?? false)
 {{-- The public website is in English, the client and admin panels are in Bangla. --}}
 @php($en = $front || auth()->guest())
+{{-- The website links to the blog once it has a post. --}}
+@php($hasBlog = $en && \App\Models\Post::published()->exists())
 @php($helpline = \App\Models\Setting::get('company_phone'))
 @php($phoneIcon = '<svg class="w-5 h-5 text-[#c2410c]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.300 0 .7-.2 1l-2.300 2.200Z"/></svg>')
 <!DOCTYPE html>
@@ -22,7 +24,7 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
 @php($menu = $front || ! auth()->check() ? [] : ($admin
-    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
+    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
 @php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
 @php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))
@@ -53,6 +55,7 @@
             <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">Domain</a>
             <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">Hosting</a>
             <a href="{{ route('packages', 'bulk-sms') }}" class="hover:text-indigo-700">Bulk SMS</a>
+            @if($hasBlog)<a href="{{ route('blog') }}" class="hover:text-indigo-700">Blog</a>@endif
         </nav>
         @endif
         <div class="flex items-center gap-3 text-sm ml-auto">
