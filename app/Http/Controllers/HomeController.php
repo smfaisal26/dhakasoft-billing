@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Post;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\TldPrice;
@@ -106,7 +107,14 @@ class HomeController extends Controller
     /** The pages of the public website, for search engines. */
     public function sitemap(): Response
     {
-        $urls = array_map(WebsiteSeo::url(...), array_keys(WebsiteContent::PAGES));
+        $urls = array_map(fn (string $page): array => ['loc' => WebsiteSeo::url($page)], array_keys(WebsiteContent::PAGES));
+        $posts = Post::published()->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
+        if ($posts->isNotEmpty()) {
+            $urls[] = ['loc' => WebsiteSeo::blogUrl()];
+        }
+        foreach ($posts as $post) {
+            $urls[] = ['loc' => WebsiteSeo::postUrl($post), 'lastmod' => $post->published_at->max($post->updated_at)->toAtomString()];
+        }
 
         // The XML line is not in the view: a server with PHP's short_open_tag on reads it there as PHP code.
         return response('<?xml version="1.0" encoding="UTF-8"?>'."\n".view('sitemap', ['urls' => $urls])->render())

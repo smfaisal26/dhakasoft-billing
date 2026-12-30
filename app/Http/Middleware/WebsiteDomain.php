@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
  */
 class WebsiteDomain
 {
-    private const PAGES = ['home', 'packages', 'services.show', 'domains.search', 'sitemap'];
+    private const PAGES = ['home', 'packages', 'services.show', 'domains.search', 'blog', 'blog.show', 'sitemap'];
 
     public function handle(Request $request, Closure $next)
     {

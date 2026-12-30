@@ -2,7 +2,7 @@
 @if($seo ?? null)
     <meta name="description" content="{{ $seo['description'] }}">
     <link rel="canonical" href="{{ $seo['url'] }}">
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{{ $seo['type'] ?? 'website' }}">
     <meta property="og:site_name" content="{{ $company }}">
     <meta property="og:title" content="@yield('title')">
     <meta property="og:description" content="{{ $seo['description'] }}">

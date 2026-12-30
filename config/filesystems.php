@@ -47,6 +47,16 @@ return [
             'report' => false,
         ],
 
+        // Pictures uploaded for blog posts. They sit in public/images because the website's domain serves that folder too.
+        'blog' => [
+            'driver' => 'local',
+            'root' => public_path('images/blog'),
+            'url' => '/images/blog',
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
