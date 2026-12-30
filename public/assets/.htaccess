@@ -1,0 +1,12 @@
+# The address of app.css changes with the file, and the fonts never change.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|woff2)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+    AddType font/woff2 .woff2
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/css
+</IfModule>

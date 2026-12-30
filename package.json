@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
+        "css": "npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i resources/css/site.css -o public/assets/app.css --minify --no-autoprefixer",
         "dev": "vite"
     },
     "devDependencies": {
