@@ -5,7 +5,7 @@
     <div class="h-1.5 bg-gradient-to-r from-[#16a6da] from-50% to-[#fb7a00] to-50%"></div>
     <div class="max-w-7xl mx-auto px-4 pt-12 pb-10 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.5fr_.7fr_1.2fr]">
         <div>
-            <a href="{{ route('home') }}" class="inline-block bg-white rounded-xl px-4 py-3"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-9 w-auto"></a>
+            <a href="{{ route('home') }}" class="inline-block bg-white rounded-xl px-4 py-3"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" loading="lazy" class="h-9 w-auto"></a>
             <p class="mt-4 text-lg font-semibold text-white">Think Business, Think Dhaka Soft</p>
             <p class="mt-1">Websites, software, hosting and marketing for your business.</p>
         </div>

@@ -38,6 +38,10 @@ php artisan serve
 
 ব্রাউজারে `http://localhost:8000` খুলুন। অ্যাডমিন লগইন: `.env`-এর `ADMIN_EMAIL` / `ADMIN_PASSWORD` (ডিফল্ট `admin@example.com` / `admin12345` যদি সেট না করেন)। **লাইভে যাওয়ার আগে পাসওয়ার্ড বদলান।**
 
+## ডিজাইন (CSS) বদলালে
+
+ওয়েবসাইট ও প্যানেলের সব CSS একটা তৈরি ফাইলে থাকে: `public/assets/app.css`। কোনো Blade ভিউতে নতুন Tailwind ক্লাস দিলে `npm run css` চালিয়ে ফাইলটা কমিট করুন। সার্ভারে Node লাগে না।
+
 ## cPanel শেয়ার্ড হোস্টিংয়ে ডিপ্লয়
 
 1. cPanel থেকে MySQL ডাটাবেস ও ইউজার তৈরি করুন।

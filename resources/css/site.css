@@ -1,0 +1,38 @@
+/*
+ * The one stylesheet of the website and the panels. After a change to the classes in a view, run `npm run css`
+ * and commit public/assets/app.css: the server has no Node to build it.
+ */
+
+/* Hind Siliguri, from public/assets/fonts. "taka" holds only the ৳ sign, so an English page with prices does not
+   download the whole Bengali font. A later rule wins, so it stays after "bengali", and "latin" gives the space. */
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/hind-siliguri-bengali-400.woff2) format('woff2'); unicode-range: U+20, U+964-965, U+980-983, U+985-98C, U+98F-990, U+993-9A8, U+9AA-9B0, U+9B2, U+9B6-9B9, U+9BC-9C4, U+9C7-9C8, U+9CB-9CE, U+9D7, U+9DC-9DD, U+9DF-9E3, U+9E6-9F1, U+9F3-9FB, U+200C-200D, U+20B9, U+25CC; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/hind-siliguri-latin-ext-400.woff2) format('woff2'); unicode-range: U+20, U+100-107, U+10C-113, U+116-11B, U+11E-11F, U+122-123, U+12A-12B, U+12E-130, U+136-137, U+139-13E, U+141-148, U+14C-14D, U+150-151, U+154-15B, U+15E-165, U+16A-16B, U+16E-173, U+178-17E, U+192, U+218-21B, U+2C7, U+2C9, U+2DD, U+2020, U+20B9-20BA, U+20BD, U+2113; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/hind-siliguri-latin-400.woff2) format('woff2'); unicode-range: U+20-7E, U+A1-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/hind-siliguri-taka-400.woff2) format('woff2'); unicode-range: U+9F3; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/hind-siliguri-bengali-500.woff2) format('woff2'); unicode-range: U+20, U+964-965, U+980-983, U+985-98C, U+98F-990, U+993-9A8, U+9AA-9B0, U+9B2, U+9B6-9B9, U+9BC-9C4, U+9C7-9C8, U+9CB-9CE, U+9D7, U+9DC-9DD, U+9DF-9E3, U+9E6-9F1, U+9F3-9FB, U+200C-200D, U+20B9, U+25CC; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/hind-siliguri-latin-ext-500.woff2) format('woff2'); unicode-range: U+20, U+100-107, U+10C-113, U+116-11B, U+11E-11F, U+122-123, U+12A-12B, U+12E-130, U+136-137, U+139-13E, U+141-148, U+14C-14D, U+150-151, U+154-15B, U+15E-165, U+16A-16B, U+16E-173, U+178-17E, U+192, U+218-21B, U+2C7, U+2C9, U+2DD, U+2020, U+20B9-20BA, U+20BD, U+2113; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/hind-siliguri-latin-500.woff2) format('woff2'); unicode-range: U+20-7E, U+A1-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/hind-siliguri-taka-500.woff2) format('woff2'); unicode-range: U+9F3; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/hind-siliguri-bengali-600.woff2) format('woff2'); unicode-range: U+20, U+964-965, U+980-983, U+985-98C, U+98F-990, U+993-9A8, U+9AA-9B0, U+9B2, U+9B6-9B9, U+9BC-9C4, U+9C7-9C8, U+9CB-9CE, U+9D7, U+9DC-9DD, U+9DF-9E3, U+9E6-9F1, U+9F3-9FB, U+200C-200D, U+20B9, U+25CC; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/hind-siliguri-latin-ext-600.woff2) format('woff2'); unicode-range: U+20, U+100-107, U+10C-113, U+116-11B, U+11E-11F, U+122-123, U+12A-12B, U+12E-130, U+136-137, U+139-13E, U+141-148, U+14C-14D, U+150-151, U+154-15B, U+15E-165, U+16A-16B, U+16E-173, U+178-17E, U+192, U+218-21B, U+2C7, U+2C9, U+2DD, U+2020, U+20B9-20BA, U+20BD, U+2113; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/hind-siliguri-latin-600.woff2) format('woff2'); unicode-range: U+20-7E, U+A1-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/hind-siliguri-taka-600.woff2) format('woff2'); unicode-range: U+9F3; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/hind-siliguri-bengali-700.woff2) format('woff2'); unicode-range: U+20, U+964-965, U+980-983, U+985-98C, U+98F-990, U+993-9A8, U+9AA-9B0, U+9B2, U+9B6-9B9, U+9BC-9C4, U+9C7-9C8, U+9CB-9CE, U+9D7, U+9DC-9DD, U+9DF-9E3, U+9E6-9F1, U+9F3-9FB, U+200C-200D, U+20B9, U+25CC; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/hind-siliguri-latin-ext-700.woff2) format('woff2'); unicode-range: U+20, U+100-107, U+10C-113, U+116-11B, U+11E-11F, U+122-123, U+12A-12B, U+12E-130, U+136-137, U+139-13E, U+141-148, U+14C-14D, U+150-151, U+154-15B, U+15E-165, U+16A-16B, U+16E-173, U+178-17E, U+192, U+218-21B, U+2C7, U+2C9, U+2DD, U+2020, U+20B9-20BA, U+20BD, U+2113; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/hind-siliguri-latin-700.woff2) format('woff2'); unicode-range: U+20-7E, U+A1-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: 'Hind Siliguri'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/hind-siliguri-taka-700.woff2) format('woff2'); unicode-range: U+9F3; }
+
+:root { --indigo-600: 79 70 229; --indigo-700: 67 56 202; }
+/* The public website uses the logo's blue where the panels use indigo. */
+.website { --indigo-600: 11 123 166; --indigo-700: 8 100 136; }
+
+body { font-family: 'Hind Siliguri', system-ui, sans-serif; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
+}
