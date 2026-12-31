@@ -230,14 +230,14 @@ class SmsController extends Controller
     public function apiKey(Request $request): RedirectResponse
     {
         $key = 'ds_'.Str::random(40);
-        $request->user()->forceFill(['sms_api_key_hash' => hash('sha256', $key), 'sms_api_key_hint' => substr($key, -4)])->save();
+        $request->user()->forceFill(['sms_api_key' => $key, 'sms_api_key_hash' => hash('sha256', $key), 'sms_api_key_hint' => substr($key, -4)])->save();
 
-        return back()->with('new_key', $key);
+        return back()->with('ok', 'নতুন API key তৈরি হয়েছে।');
     }
 
     public function apiKeyDelete(Request $request): RedirectResponse
     {
-        $request->user()->forceFill(['sms_api_key_hash' => null, 'sms_api_key_hint' => null])->save();
+        $request->user()->forceFill(['sms_api_key' => null, 'sms_api_key_hash' => null, 'sms_api_key_hint' => null])->save();
 
         return back()->with('ok', 'API key বন্ধ করা হয়েছে।');
     }
