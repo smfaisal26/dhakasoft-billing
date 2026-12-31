@@ -19,7 +19,7 @@ class User extends Authenticatable
 
     protected $attributes = ['sms_role' => 'client', 'sms_balance' => 0, 'sms_active' => true];
 
-    protected $hidden = ['password', 'remember_token', 'sms_api_key_hash'];
+    protected $hidden = ['password', 'remember_token', 'sms_api_key', 'sms_api_key_hash'];
 
     protected function casts(): array
     {
@@ -30,6 +30,7 @@ class User extends Authenticatable
             'sms_rate' => 'integer',
             'sms_masking_rate' => 'integer',
             'sms_active' => 'boolean',
+            'sms_api_key' => 'encrypted',
             'sms_menu' => 'boolean',
             'hidden_menus' => 'array',
         ];

@@ -559,7 +559,12 @@ class SmsTest extends TestCase
     {
         $this->fakeAlpha();
         $this->fund(5);
-        $key = $this->actingAs($this->client)->post(route('client.sms.api.key'))->getSession()->get('new_key');
+        $this->actingAs($this->client)->post(route('client.sms.api.key'))->assertSessionHas('ok');
+        $key = $this->client->fresh()->sms_api_key;
+        $this->assertNotSame($key, $this->client->fresh()->getRawOriginal('sms_api_key'));
+        foreach (range(1, 2) as $visit) {
+            $this->actingAs($this->client->fresh())->get(route('client.sms.api'))->assertOk()->assertSee($key);
+        }
         auth()->logout();
 
         $this->postJson(route('api.sms.send'), ['to' => '01711111111', 'message' => 'x'])->assertUnauthorized();
@@ -571,6 +576,25 @@ class SmsTest extends TestCase
 
         Setting::put(['sms_enabled' => '0']);
         $this->withToken($key)->getJson(route('api.sms.balance'))->assertForbidden();
+    }
+
+    public function test_one_link_api_sends_by_get_and_post(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(5);
+        $this->client->forceFill(['sms_api_key_hash' => hash('sha256', 'ds_key')])->save();
+        $query = ['apikey' => 'ds_key', 'msisdn' => '01711111111', 'smstext' => 'OTP 1234'];
+        $link = fn (array $change = []): string => route('sms.link', $change + $query);
+
+        $this->get($link(['apikey' => 'wrong']))->assertUnauthorized();
+        $this->get($link(['smstext' => '']))->assertUnprocessable()->assertJsonValidationErrors('smstext');
+        $this->get($link(['sender' => 'NOTMINE']))->assertUnprocessable()->assertJson(['success' => false]);
+        $this->head($link())->assertStatus(405);
+        $this->assertSame(0, SmsCampaign::count());
+
+        $this->get($link(['msisdn' => '01711111111,01811111111']))->assertOk()->assertJson(['success' => true, 'recipients' => 2, 'cost' => 2, 'balance' => 3]);
+        $this->post(route('sms.link'), $query)->assertOk()->assertJson(['success' => true, 'recipients' => 1, 'balance' => 2]);
+        $this->assertSame(['OTP 1234', 'OTP 1234'], SmsCampaign::pluck('message')->all());
     }
 
     public function test_menu_is_hidden_from_clients_until_enabled(): void

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\PostController as PO;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\Admin\SmsController as SA;
+use App\Http\Controllers\Api\SmsController as ApiSms;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\Client\ClientController as C;
@@ -21,6 +22,7 @@ use App\Http\Controllers\TicketController as T;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\ClientMenuAccess;
 use App\Http\Middleware\SmsAccess;
+use App\Http\Middleware\SmsApiKey;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home')->middleware(ClientMenuAccess::class);
@@ -30,6 +32,9 @@ Route::get('/services/{service}', [HomeController::class, 'service'])->whereIn('
 Route::get('/blog', [BlogController::class, 'index'])->name('blog');
 Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
+
+// The one-link SMS API. Clients' programs call it, so it has no session and no CSRF check.
+Route::match(['get', 'post'], '/smsapiv3', [ApiSms::class, 'link'])->name('sms.link')->withoutMiddleware('web')->middleware([SmsApiKey::class.':link', 'throttle:300,1']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

@@ -28,6 +28,27 @@ class SmsController extends Controller
             'type' => 'nullable|in:transactional,promotional',
             'schedule' => 'nullable|date|after:now',
         ]);
+
+        return $this->deliver($request, $data, $builder, $dispatcher);
+    }
+
+    /** The one-link API: every value is a parameter of the address (GET) or of the body (POST). */
+    public function link(Request $request, CampaignBuilder $builder, SmsDispatcher $dispatcher): JsonResponse
+    {
+        // Laravel answers HEAD on GET routes, and a link checker must not send a paid SMS.
+        abort_if($request->isMethod('HEAD'), 405);
+        $data = $request->validate([
+            'msisdn' => 'required|string',
+            'smstext' => 'required|string|max:2000',
+            'sender' => 'nullable|string|max:20',
+        ]);
+
+        return $this->deliver($request, ['to' => $data['msisdn'], 'message' => $data['smstext'], 'sender_id' => $data['sender'] ?? null], $builder, $dispatcher);
+    }
+
+    /** @param  array{to: string, message: string, sender_id?: ?string, type?: ?string, schedule?: ?string}  $data */
+    private function deliver(Request $request, array $data, CampaignBuilder $builder, SmsDispatcher $dispatcher): JsonResponse
+    {
         $list = PhoneNumber::parseList($data['to']);
         try {
             $campaign = $builder->create($request->user(), [
