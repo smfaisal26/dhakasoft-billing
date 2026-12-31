@@ -83,10 +83,21 @@ class WebsiteSeoTest extends TestCase
             preg_match_all('#<(?:script|link rel="(?:stylesheet|preload|preconnect)")[^>]*(?:src|href)="([^"]+)"#', $html, $files);
             preg_match_all('#(https://example\.com/images/services/[^\s">]+)#', $html, $pictures);
             $this->assertNotEmpty($files[1]);
+            $this->assertStringContainsString('url(https://example.com/assets/fonts/hind-siliguri-latin-400.woff2)', $html);
+            $this->assertStringNotContainsString('rel="stylesheet"', $html);
             foreach ([...$files[1], ...$pictures[1]] as $url) {
                 $this->assertStringStartsWith('https://example.com/', $url);
                 $this->assertFileExists(public_path(trim(parse_url($url, PHP_URL_PATH), '/')));
             }
         }
+    }
+
+    public function test_only_the_pages_of_the_website_are_fetched_ahead(): void
+    {
+        $rules = '<script type="speculationrules">';
+        $this->get('https://example.com/services/seo')->assertOk()->assertSee($rules, false);
+        $this->get('https://billing.example.com/login')->assertOk()->assertDontSee($rules, false);
+        $client = User::create(['name' => 'Rahim', 'email' => 'rahim@test.com', 'password' => 'password123']);
+        $this->actingAs($client)->get('https://billing.example.com/client')->assertOk()->assertDontSee($rules, false)->assertSee('rel="stylesheet"', false);
     }
 }
