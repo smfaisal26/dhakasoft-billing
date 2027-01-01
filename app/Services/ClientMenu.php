@@ -22,7 +22,7 @@ class ClientMenu
         'domains' => ['label' => 'আমার ডোমেইন', 'icon' => '🌐', 'route' => 'client.domains', 'pages' => ['client.domains', 'client.domains.show', 'client.domains.nameservers', 'client.domains.epp', 'client.domains.autorenew']],
         'invoices' => ['label' => 'ইনভয়েস', 'icon' => '🧾', 'route' => 'client.invoices', 'pages' => ['client.invoices']],
         'tickets' => ['label' => 'সাপোর্ট', 'icon' => '💬', 'route' => 'client.tickets', 'pages' => ['client.tickets', 'client.tickets.*']],
-        'order' => ['label' => 'নতুন অর্ডার', 'icon' => '🛒', 'route' => 'home', 'pages' => ['home', 'packages', 'client.order', 'client.order.store']],
+        'order' => ['label' => 'নতুন অর্ডার', 'icon' => '🛒', 'route' => 'home', 'pages' => ['home', 'packages', 'client.order', 'client.order.store', 'offer.order', 'client.offer.store']],
         'domain_search' => ['label' => 'ডোমেইন খুঁজুন', 'icon' => '🔎', 'route' => 'domains.search', 'pages' => ['domains.search', 'client.domains.order']],
         self::SMS => ['label' => 'BULK SMS', 'icon' => '📨', 'route' => 'client.sms.index', 'pages' => []], // guarded by SmsAccess
     ];

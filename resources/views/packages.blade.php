@@ -2,6 +2,7 @@
 @section('title', $title)
 @php($en = auth()->guest())
 @section('content')
+@include('partials.offer-banner', ['rounded' => true])
 <div class="text-center mb-10">
     <h1 class="text-3xl font-bold">{{ $heading }}</h1>
     <p class="mt-2 text-sm"><a href="{{ route('home') }}" class="text-indigo-600 hover:underline">{{ $en ? '← All services' : '← সব সার্ভিস দেখুন' }}</a></p>
