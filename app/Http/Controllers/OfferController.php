@@ -20,7 +20,7 @@ class OfferController extends Controller
     {
         $offer = NewYearOffer::current();
 
-        return view('offer', ['front' => true, 'offer' => $offer, 'seo' => $offer ? WebsiteSeo::forOffer($offer) : null]);
+        return view('offer', ['front' => true, 'logoOnly' => true, 'offer' => $offer, 'seo' => $offer ? WebsiteSeo::forOffer($offer) : null]);
     }
 
     /** Checks the name the visitor typed and shows what they will pay. */

@@ -1,5 +1,7 @@
 @php($company = \App\Models\Setting::get('company_name'))
 @php($front = $front ?? false)
+{{-- A page with one goal, such as an offer: only the logo above it, and no menu or footer. --}}
+@php($logoOnly = $logoOnly ?? false)
 {{-- The public website is in English, the client and admin panels are in Bangla. --}}
 @php($en = $front || auth()->guest())
 {{-- The website links to the blog once it has a post. --}}
@@ -48,7 +50,7 @@
 </div>
 @endif
 <header class="no-print {{ $menu ? 'lg:hidden' : '' }} {{ $admin ? 'border-slate-900' : 'border-indigo-700' }} bg-white border-b-4 sticky top-0 z-30 shadow">
-    @if($front && $helpline)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="sm:hidden flex items-center justify-center gap-2 py-2 bg-[#e6f5fb] font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
+    @if($front && $helpline && ! $logoOnly)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="sm:hidden flex items-center justify-center gap-2 py-2 bg-[#e6f5fb] font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
     <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
         @if($menu)
             <button type="button" class="-ml-1 p-2 rounded hover:bg-slate-100" aria-label="মেনু খুলুন" onclick="toggleDrawer(true)">
@@ -56,7 +58,7 @@
             </button>
         @endif
         <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
-        @if($front)
+        @if($front && ! $logoOnly)
         <nav class="hidden lg:flex items-center gap-6 ml-8 font-medium">
             <a href="{{ route('home') }}#services" class="hover:text-indigo-700">Services</a>
             <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">Domain</a>
@@ -66,6 +68,7 @@
             @if($hasBlog)<a href="{{ route('blog') }}" class="hover:text-indigo-700">Blog</a>@endif
         </nav>
         @endif
+        @unless($logoOnly)
         <div class="flex items-center gap-3 text-sm ml-auto">
             @if($front && $helpline)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $helpline) }}" class="hidden sm:flex items-center gap-2 mr-2 text-lg font-bold">{!! $phoneIcon !!}{{ $helpline }}</a>@endif
             @if($front && auth()->check())
@@ -77,6 +80,7 @@
                 <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">Register</a>
             @endguest
         </div>
+        @endunless
     </div>
 </header>
 @if($menu)
@@ -149,7 +153,8 @@
 </main>
 @php($supportEmail = \App\Models\Setting::get('support_email') ?: \App\Models\Setting::get('company_email'))
 @php($officeAddress = \App\Models\Setting::get('company_address'))
-@if($en)
+@if($logoOnly)
+@elseif($en)
 @include('partials.website-footer')
 @else
 <footer class="no-print border-t bg-white mt-10">

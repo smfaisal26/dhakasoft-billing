@@ -43,7 +43,8 @@ class OfferTest extends TestCase
     public function test_the_website_shows_the_offer_until_its_last_day_ends(): void
     {
         $this->get(self::SITE.'/new-year-offer')->assertOk()->assertSee('৳2,027')->assertSee('৳3,770')->assertSee('You save ৳1,743')->assertSee('৳3,900')->assertSee('5 GB NVMe SSD');
-        $this->get(self::SITE)->assertSee(self::SITE.'/new-year-offer');
+        $this->get(self::SITE.'/new-year-offer')->assertSee('images/logo.png')->assertDontSee('<nav', false)->assertDontSee('<footer', false)->assertDontSee(route('login'));
+        $this->get(self::SITE)->assertSee('<nav', false)->assertSee('<footer', false)->assertSee(self::SITE.'/new-year-offer');
         $this->get(self::SITE.'/sitemap.xml')->assertSee(self::SITE.'/new-year-offer');
 
         Carbon::setTestNow('2027-01-15 23:59:00');
