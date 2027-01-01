@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Billing;
+use App\Services\Meta\ConversionsApi;
 use App\Services\Sms\SmsDispatcher;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,3 +18,9 @@ Artisan::command('sms:send', function (SmsDispatcher $dispatcher) {
 })->purpose('Send queued and scheduled bulk SMS');
 
 Schedule::command('sms:send')->everyMinute()->withoutOverlapping(5);
+
+Artisan::command('meta:send', function (ConversionsApi $api) {
+    $this->info('Meta events sent: '.$api->run());
+})->purpose('Send stored events to the Meta Conversions API');
+
+Schedule::command('meta:send')->everyMinute()->withoutOverlapping(5);

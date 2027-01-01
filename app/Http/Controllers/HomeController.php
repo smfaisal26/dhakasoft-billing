@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\FreeContent;
+use App\Services\Meta\MetaTracking;
 use App\Services\NewYearOffer;
 use App\Services\WebsiteContent;
 use App\Services\WebsiteSeo;
@@ -79,9 +80,10 @@ class HomeController extends Controller
     }
 
     /** What a service without packages of its own covers, and how to ask for it. */
-    public function service(Request $request, string $service): View
+    public function service(Request $request, string $service, MetaTracking $meta): View
     {
         $details = self::SERVICES[$service];
+        $meta->onPage('ViewContent', $meta::content($details['title']));
 
         return view('service', [
             'front' => true,
@@ -93,8 +95,9 @@ class HomeController extends Controller
     }
 
     /** One kind of package on a page of its own, with an address that can be shared. */
-    public function packages(Request $request, string $section): View
+    public function packages(Request $request, string $section, MetaTracking $meta): View
     {
+        $meta->onPage('ViewContent', $meta::content(self::SERVICES[$section]['title']));
         $page = self::PAGES[$section];
         $guest = ! $request->user();
 

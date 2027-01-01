@@ -7,6 +7,7 @@ use App\Models\Coupon;
 use App\Models\Domain;
 use App\Models\TldPrice;
 use App\Services\Billing;
+use App\Services\Meta\MetaTracking;
 use App\Services\Registrars\DomainManager;
 use App\Services\WebsiteSeo;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ class DomainController extends Controller
     private const NS_RULE = ['nullable', 'string', 'max:190', 'regex:/^[a-z0-9.-]+\.[a-z]{2,}$/i'];
 
     /** Public domain search; checks the typed TLD plus every other active TLD. */
-    public function search(Request $request, DomainManager $manager): View
+    public function search(Request $request, DomainManager $manager, MetaTracking $meta): View
     {
         $tlds = TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get();
         $query = $request->query('q');
@@ -43,13 +44,17 @@ class DomainController extends Controller
             }
         }
 
+        if ($results) {
+            $meta->onPage('Search', ['search_string' => $query, 'content_category' => 'Domain']);
+        }
+
         // Visitors get the page that Google lists, a search result is not one.
         $seo = $query === '' && ! $request->user() ? WebsiteSeo::for('domain') : null;
 
         return view('domains.search', ['seo' => $seo, 'query' => $query, 'results' => $results, 'tlds' => $tlds, 'checked' => $manager->enabled(), 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
-    public function order(Request $request, Billing $billing, DomainManager $manager): RedirectResponse
+    public function order(Request $request, Billing $billing, DomainManager $manager, MetaTracking $meta): RedirectResponse
     {
         $data = $request->validate([
             'domain' => ['required', 'string', 'max:190', 'regex:/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i'],
@@ -74,6 +79,7 @@ class DomainController extends Controller
             }
         }
         $invoice = $billing->orderDomain($request->user(), $name, (int) $data['years'], null, $coupon);
+        $meta->ordered($request, $invoice, 'Domain');
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', "{$name} অর্ডার হয়েছে। পেমেন্ট হলেই রেজিস্টার হবে।");
     }

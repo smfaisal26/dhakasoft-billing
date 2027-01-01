@@ -10,6 +10,8 @@ class Invoice extends Model
 {
     protected $fillable = ['user_id', 'number', 'status', 'issue_date', 'due_date', 'subtotal', 'total', 'paid_at', 'reminded_at', 'notes'];
 
+    protected $hidden = ['meta_visitor'];
+
     protected function casts(): array
     {
         return [
@@ -19,6 +21,7 @@ class Invoice extends Model
             'reminded_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'total' => 'decimal:2',
+            'meta_visitor' => 'array',
         ];
     }
 

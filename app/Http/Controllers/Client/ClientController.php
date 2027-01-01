@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
 use App\Services\Billing;
+use App\Services\Meta\MetaTracking;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -25,14 +26,15 @@ class ClientController extends Controller
         ]);
     }
 
-    public function orderForm(Request $request, Product $product)
+    public function orderForm(Request $request, Product $product, MetaTracking $meta)
     {
         abort_unless($product->active && $product->isOpenTo($request->user()), 404);
+        $meta->onPage('AddToCart', $meta::content($product->name));
 
         return view('client.order', ['product' => $product, 'hasCoupons' => Coupon::where('active', true)->exists()]);
     }
 
-    public function placeOrder(Request $request, Product $product, Billing $billing)
+    public function placeOrder(Request $request, Product $product, Billing $billing, MetaTracking $meta)
     {
         abort_unless($product->active && $product->isOpenTo($request->user()), 404);
         if ($request->filled('domain')) {
@@ -54,6 +56,7 @@ class ClientController extends Controller
             return back()->withInput()->withErrors(['domain' => 'এই ডোমেইনে আগে থেকেই একটা হোস্টিং আছে।']);
         }
         $invoice = $billing->placeOrder($request->user(), $product, $data['billing_cycle'], $domain, $coupon);
+        $meta->ordered($request, $invoice, $product->name);
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', $product->isSmsPack() ? 'অর্ডার হয়েছে। পেমেন্ট হলেই SMS ব্যালান্সে টাকা যোগ হবে।' : 'অর্ডার হয়েছে। পেমেন্ট করলেই সার্ভিস চালু হবে।');
     }

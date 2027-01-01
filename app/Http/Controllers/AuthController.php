@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Admin\ClientLoginController;
 use App\Models\User;
+use App\Services\Meta\MetaTracking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -30,7 +31,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
+    public function register(Request $request, MetaTracking $meta)
     {
         $data = $request->validate([
             'name' => 'required|string|max:100',
@@ -43,6 +44,7 @@ class AuthController extends Controller
         $user = User::create($data + ['role' => 'client']);
         Auth::login($user);
         $request->session()->regenerate();
+        $meta->action($request, 'CompleteRegistration');
 
         return redirect()->intended(route('client.dashboard'));
     }
