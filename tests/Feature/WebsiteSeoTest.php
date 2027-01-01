@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\HomeController;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\FreeContent;
 use App\Services\WebsiteContent;
 use App\Services\WebsiteSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,7 @@ class WebsiteSeoTest extends TestCase
     {
         $this->assertEqualsCanonicalizing(['home', ...array_keys(HomeController::SERVICES)], array_keys(WebsiteContent::PAGES));
         $sitemap = simplexml_load_string($this->get('https://example.com/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->getContent());
-        $this->assertCount(count(WebsiteContent::PAGES), $sitemap->url);
+        $this->assertCount(count(WebsiteContent::PAGES) + 1 + count(FreeContent::TOOLS), $sitemap->url);
 
         $titles = [];
         foreach ($sitemap->url as $entry) {
