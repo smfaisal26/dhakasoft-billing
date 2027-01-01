@@ -2,6 +2,7 @@
 @section('title', \App\Services\WebsiteContent::PAGES['home']['title'])
 @php($money = fn ($value): string => preg_replace('/\.00$/', '', \App\Services\Billing::money($value)))
 @section('content')
+@include('partials.offer-banner')
 <section class="bg-[#16a6da] text-slate-950 overflow-hidden">
     <div class="max-w-7xl mx-auto px-4 pt-10 lg:pt-16 grid lg:grid-cols-2 gap-10 lg:gap-12 items-end">
         <div class="lg:pb-20 self-center min-w-0">

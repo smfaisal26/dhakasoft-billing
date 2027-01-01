@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\FreeItemController as FI;
+use App\Http\Controllers\Admin\OfferController as AO;
 use App\Http\Controllers\Admin\PostController as PO;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\Admin\SmsController as SA;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Client\SmsController as SC;
 use App\Http\Controllers\Client\SmsResellerController as SR;
 use App\Http\Controllers\FreeController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\OfferController as O;
 use App\Http\Controllers\PaymentController as P;
 use App\Http\Controllers\TicketController as T;
 use App\Http\Middleware\AdminOnly;
@@ -37,6 +39,8 @@ Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.sho
 Route::get('/free', [FreeController::class, 'index'])->name('free');
 Route::get('/free/downloads/{item}', [FreeController::class, 'download'])->name('free.download');
 Route::get('/free/{tool}', [FreeController::class, 'show'])->whereIn('tool', array_keys(FreeContent::TOOLS))->name('free.show');
+Route::get('/new-year-offer', [O::class, 'show'])->name('offer');
+Route::get('/new-year-offer/order', [O::class, 'order'])->name('offer.order')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 // The one-link SMS API. Clients' programs call it, so it has no session and no CSRF check.
@@ -60,6 +64,7 @@ Route::middleware(['auth', ClientMenuAccess::class])->prefix('client')->name('cl
     Route::get('/', [C::class, 'dashboard'])->name('dashboard');
     Route::get('/order/{product}', [C::class, 'orderForm'])->name('order');
     Route::post('/order/{product}', [C::class, 'placeOrder'])->name('order.store');
+    Route::post('/offer', [O::class, 'store'])->name('offer.store')->middleware('throttle:10,1');
     Route::post('/domains/order', [D::class, 'order'])->name('domains.order')->middleware('throttle:10,1');
     Route::get('/domains', [D::class, 'index'])->name('domains');
     Route::get('/domains/{domain}', [D::class, 'show'])->name('domains.show');
@@ -156,6 +161,8 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/coupons/{coupon}/edit', [CP::class, 'form'])->name('coupons.edit');
     Route::post('/coupons/{coupon}', [CP::class, 'save'])->name('coupons.update');
     Route::post('/coupons/{coupon}/delete', [CP::class, 'delete'])->name('coupons.delete');
+    Route::get('/offer', [AO::class, 'form'])->name('offer');
+    Route::post('/offer', [AO::class, 'save'])->name('offer.update');
     Route::get('/free', [FI::class, 'index'])->name('free');
     Route::get('/free/new', [FI::class, 'form'])->name('free.create');
     Route::post('/free', [FI::class, 'save'])->name('free.store');

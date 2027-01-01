@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\TldPrice;
 use App\Models\User;
 use App\Services\FreeContent;
+use App\Services\NewYearOffer;
 use App\Services\WebsiteContent;
 use App\Services\WebsiteSeo;
 use Illuminate\Contracts\View\View;
@@ -63,12 +64,13 @@ class HomeController extends Controller
 
         // Clients come here from their panel to order. Visitors get the company front page, and so do admins, to see it.
         if ($request->user()?->isAdmin() === false) {
-            return view('store', ['sections' => $sections]);
+            return view('store', ['sections' => $sections, 'offer' => NewYearOffer::current()]);
         }
 
         return view('front', [
             'front' => true,
             'seo' => WebsiteSeo::for('home'),
+            'offer' => NewYearOffer::current(),
             'services' => self::SERVICES,
             'tlds' => TldPrice::where('active', true)->orderBy('sort')->orderBy('tld')->get(),
             'payments' => self::paymentMethods(),
@@ -98,6 +100,7 @@ class HomeController extends Controller
 
         return view('packages', [
             'section' => $section,
+            'offer' => $section === 'hosting' ? NewYearOffer::current() : null,
             'title' => $guest ? WebsiteContent::PAGES[$section]['title'] : $page['title'],
             'heading' => $guest ? WebsiteContent::PAGES[$section]['h1'] : $page['title'],
             'seo' => $guest ? WebsiteSeo::for($section) : null,
@@ -111,6 +114,9 @@ class HomeController extends Controller
         $urls = array_map(fn (string $page): array => ['loc' => WebsiteSeo::url($page)], array_keys(WebsiteContent::PAGES));
         foreach ([null, ...array_keys(FreeContent::TOOLS)] as $tool) {
             $urls[] = ['loc' => WebsiteSeo::freeUrl($tool)];
+        }
+        if (NewYearOffer::current()) {
+            $urls[] = ['loc' => WebsiteSeo::offerUrl()];
         }
         $posts = Post::published()->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
         if ($posts->isNotEmpty()) {
