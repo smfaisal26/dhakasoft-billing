@@ -143,6 +143,50 @@ class Billing
         return $this->settleIfFree($invoice);
     }
 
+    /** Create a pending .com domain and a pending hosting service, with one invoice at the offer's price. */
+    public function orderOffer(User $user, NewYearOffer $offer, string $domainName): Invoice
+    {
+        return DB::transaction(function () use ($user, $offer, $domainName): Invoice {
+            $today = Carbon::today();
+            $domain = Domain::create([
+                'user_id' => $user->id,
+                'domain' => $domainName,
+                'status' => 'pending',
+                'years' => 1,
+                'recurring_amount' => $offer->tld->renew_price,
+                'auto_register' => $offer->tld->auto_register,
+            ]);
+            // The regular price is kept on the service, so that the next year renews at it.
+            $service = Service::create([
+                'user_id' => $user->id,
+                'product_id' => $offer->product->id,
+                'domain' => $domainName,
+                'billing_cycle' => 'yearly',
+                'price' => $offer->product->price_yearly,
+                'status' => 'pending',
+                'next_due_date' => $today,
+            ]);
+
+            return $this->createInvoice($user, [
+                [
+                    'domain_id' => $domain->id,
+                    'domain_action' => 'register',
+                    'domain_years' => 1,
+                    'description' => "Domain Registration - {$domainName} (1 year)",
+                    'amount' => $offer->tld->register_price,
+                ],
+                [
+                    'service_id' => $service->id,
+                    'description' => $service->label().' - Yearly ('.$today->format('d/m/Y').' - '.$service->addCycle($today)->format('d/m/Y').')',
+                    'amount' => $offer->product->price_yearly,
+                    'period_start' => $today,
+                    'period_end' => $service->addCycle($today),
+                ],
+                ['description' => NewYearOffer::TITLE.' - Discount', 'amount' => -$offer->saving()],
+            ], $today);
+        });
+    }
+
     /** Invoice for a Bulk SMS package. Paying it adds the money and gives the client the package's rate. */
     private function orderSmsPack(User $user, Product $product): Invoice
     {

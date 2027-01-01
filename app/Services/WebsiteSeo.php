@@ -88,6 +88,24 @@ class WebsiteSeo
         ];
     }
 
+    public static function offerUrl(): string
+    {
+        return self::base().route('offer', absolute: false);
+    }
+
+    /** @return array{description: string, url: string, image: string, schema: array<string, mixed>} */
+    public static function forOffer(NewYearOffer $offer): array
+    {
+        $description = 'A new .com domain and 1 year of '.$offer->product->name.' for '.NewYearOffer::money($offer->price).'. Order by '.$offer->endsAt->format('j F Y').'.';
+
+        return [
+            'description' => $description,
+            'url' => self::offerUrl(),
+            'image' => self::base().'/images/share.jpg',
+            'schema' => ['@context' => 'https://schema.org', '@graph' => [self::breadcrumbs([NewYearOffer::TITLE => self::offerUrl()])]],
+        ];
+    }
+
     /** The page of one free tool, or the list of them. */
     public static function freeUrl(?string $tool = null): string
     {

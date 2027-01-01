@@ -15,7 +15,7 @@
             <td class="p-3"><a class="text-indigo-600" href="{{ route('admin.clients.show', $c) }}">{{ $c->name }}</a><div class="text-xs text-slate-500">{{ $c->company }}</div></td>
             <td class="p-3">{{ $c->email }}</td><td class="p-3">{{ $c->phone }}</td><td class="p-3">{{ $c->services_count }}</td>
             <td class="p-3">{{ $c->created_at->format('d M Y') }}</td><td class="p-3">@include('partials.status', ['s' => $c->status])</td>
-            <td class="p-3 text-right"><form method="POST" action="{{ route('admin.clients.login', $c) }}">@csrf<button class="border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg px-3 py-1 whitespace-nowrap">লগইন</button></form></td>
+            <td class="p-3"><div class="flex justify-end gap-2"><form method="POST" action="{{ route('admin.clients.login', $c) }}">@csrf<button class="border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg px-3 py-1 whitespace-nowrap">লগইন</button></form><a href="{{ route('admin.clients.delete', $c) }}" class="border border-rose-300 text-rose-700 rounded-lg px-3 py-1">ডিলিট</a></div></td>
         </tr>
     @empty
         <tr><td colspan="7" class="p-6 text-center text-slate-500">কোনো ক্লায়েন্ট নেই।</td></tr>

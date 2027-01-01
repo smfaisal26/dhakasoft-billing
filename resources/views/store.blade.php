@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'হোস্টিং প্ল্যান')
 @section('content')
+@include('partials.offer-banner', ['rounded' => true])
 <div class="text-center mb-10">
     <h1 class="text-3xl font-bold">আপনার জন্য সেরা প্ল্যান বেছে নিন</h1>
     <p class="text-slate-500 mt-2">দ্রুত, নিরাপদ, আর bKash ও নগদে পেমেন্টের সুবিধা</p>
