@@ -734,6 +734,21 @@ class SmsTest extends TestCase
         $this->assertNull($this->client->fresh()->sms_parent_id);
     }
 
+    public function test_reports_show_the_number_each_sms_went_to(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(5);
+        $this->send(['numbers' => '01711111111']);
+        $this->send(['numbers' => "01822222222\n01933333333\n01644444444"]);
+        $pages = [[$this->client, route('client.sms.campaigns')], [$this->admin(), route('admin.sms.campaigns')]];
+
+        foreach ($pages as [$user, $url]) {
+            $this->actingAs($user)->get($url)->assertOk()
+                ->assertSeeInOrder(['8801822222222', 'আরও 2টি নম্বর দেখুন', '8801711111111'])
+                ->assertDontSee('8801933333333')->assertDontSee('আরও 0টি');
+        }
+    }
+
     public function test_every_sms_page_opens(): void
     {
         $this->fakeAlpha();

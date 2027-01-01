@@ -45,7 +45,7 @@ class SmsController extends Controller
             ],
             'gateway' => SmsGateway::default(),
             'paused' => SmsGateway::where('active', true)->whereNotNull('paused_reason')->get(),
-            'campaigns' => SmsCampaign::withProgress()->with('user')->latest('id')->take(8)->get(),
+            'campaigns' => SmsCampaign::withProgress()->with('user', 'firstMessage')->latest('id')->take(8)->get(),
         ]);
     }
 
@@ -53,7 +53,7 @@ class SmsController extends Controller
     public function campaigns(Request $request): View
     {
         return view('admin.sms.campaigns', [
-            'campaigns' => SmsCampaign::withProgress()->with('user')
+            'campaigns' => SmsCampaign::withProgress()->with('user', 'firstMessage')
                 ->when($request->filled('user'), fn ($q) => $q->where('user_id', $request->query('user')))
                 ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
                 ->latest('id')->paginate(30)->withQueryString(),
@@ -93,7 +93,7 @@ class SmsController extends Controller
     {
         return view('admin.sms.customer', [
             'customer' => $user->load('smsParent', 'smsClients'),
-            'campaigns' => SmsCampaign::withProgress()->with('user')->where('user_id', $user->id)->latest('id')->take(10)->get(),
+            'campaigns' => SmsCampaign::withProgress()->with('user', 'firstMessage')->where('user_id', $user->id)->latest('id')->take(10)->get(),
             'transactions' => SmsTransaction::where('user_id', $user->id)->latest('id')->paginate(20),
         ]);
     }

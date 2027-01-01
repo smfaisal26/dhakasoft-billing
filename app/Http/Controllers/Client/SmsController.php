@@ -42,7 +42,7 @@ class SmsController extends Controller
                 'month' => $mine()->where('status', 'sent')->where('attempted_at', '>=', now()->startOfMonth())->count(),
                 'scheduled' => SmsCampaign::where('user_id', $user->id)->where('status', 'pending')->where('scheduled_at', '>', now())->count(),
             ],
-            'campaigns' => SmsCampaign::withProgress()->where('user_id', $user->id)->latest('id')->take(6)->get(),
+            'campaigns' => SmsCampaign::withProgress()->with('firstMessage')->where('user_id', $user->id)->latest('id')->take(6)->get(),
             'transactions' => SmsTransaction::where('user_id', $user->id)->latest('id')->paginate(15),
         ]);
     }
@@ -107,7 +107,7 @@ class SmsController extends Controller
     public function campaigns(Request $request): View
     {
         return view('client.sms.campaigns', [
-            'campaigns' => SmsCampaign::withProgress()->where('user_id', $request->user()->id)->latest('id')->paginate(25),
+            'campaigns' => SmsCampaign::withProgress()->with('firstMessage')->where('user_id', $request->user()->id)->latest('id')->paginate(25),
         ]);
     }
 
