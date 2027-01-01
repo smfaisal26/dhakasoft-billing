@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SmsCampaign extends Model
 {
@@ -38,6 +39,12 @@ class SmsCampaign extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(SmsMessage::class, 'campaign_id');
+    }
+
+    /** Its phone number stands for the campaign in the report list. */
+    public function firstMessage(): HasOne
+    {
+        return $this->hasOne(SmsMessage::class, 'campaign_id')->oldestOfMany();
     }
 
     /** Campaigns whose time has come. Promotional ones wait until the allowed hours. */
