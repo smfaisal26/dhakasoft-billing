@@ -15,6 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Billing') - {{ $company }}</title>
     @include('partials.seo')
+    @include('partials.meta-pixel')
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     @if($en)
@@ -33,7 +34,7 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
 @php($menu = $front || ! auth()->check() ? [] : ($admin
-    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.offer' => ['নিউ ইয়ার অফার', '🎉'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.free' => ['ফ্রি', '🎁'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
+    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.offer' => ['নিউ ইয়ার অফার', '🎉'], 'admin.pixel' => ['ফেসবুক পিক্সেল', '📈'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.free' => ['ফ্রি', '🎁'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
 @php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
 @php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))

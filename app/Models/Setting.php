@@ -38,6 +38,8 @@ class Setting extends Model
         'bank_details' => '',
         'manual_payment_instructions' => 'টাকা পাঠানোর পর Transaction ID আর যে নম্বর থেকে পাঠিয়েছেন সেটা নিচের ফর্মে দিন। যাচাই হলেই সার্ভিস চালু হবে।',
         'client_hidden_menus' => '[]',
+        'meta_pixel_id' => '',
+        'meta_access_token' => '', // encrypted
         'offer_active' => '0',
         'offer_price' => '2027',
         'offer_ends_on' => '2027-01-15',

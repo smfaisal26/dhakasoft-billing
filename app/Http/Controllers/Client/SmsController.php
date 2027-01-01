@@ -14,6 +14,7 @@ use App\Models\SmsSenderId;
 use App\Models\SmsTemplate;
 use App\Models\SmsTransaction;
 use App\Services\Billing;
+use App\Services\Meta\MetaTracking;
 use App\Services\Sms\CampaignBuilder;
 use App\Services\Sms\PhoneNumber;
 use App\Services\Sms\SmsDispatcher;
@@ -212,13 +213,16 @@ class SmsController extends Controller
         return view('client.sms.topup', ['user' => $user, 'packs' => $packs]);
     }
 
-    public function topupOrder(Request $request, Billing $billing): RedirectResponse
+    public function topupOrder(Request $request, Billing $billing, MetaTracking $meta): RedirectResponse
     {
         $user = $request->user();
         abort_if($user->sms_parent_id !== null, 404); // their reseller gives them balance
         $data = $request->validate(['amount' => ['required', 'integer', 'min:'.(int) Setting::get('sms_min_topup'), 'max:1000000']]);
 
-        return redirect()->route('client.invoices.show', $billing->orderSmsTopup($user, (float) $data['amount']))->with('ok', 'ইনভয়েস তৈরি হয়েছে। পেমেন্ট হলেই ব্যালান্সে টাকা যোগ হবে।');
+        $invoice = $billing->orderSmsTopup($user, (float) $data['amount']);
+        $meta->ordered($request, $invoice, 'Bulk SMS balance');
+
+        return redirect()->route('client.invoices.show', $invoice)->with('ok', 'ইনভয়েস তৈরি হয়েছে। পেমেন্ট হলেই ব্যালান্সে টাকা যোগ হবে।');
     }
 
     // ---------- API ----------

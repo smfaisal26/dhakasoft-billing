@@ -9,6 +9,7 @@ use App\Services\Billing;
 use App\Services\Gateways\BkashGateway;
 use App\Services\Gateways\SslcommerzGateway;
 use App\Services\ManualPaymentMethods;
+use App\Services\Meta\MetaTracking;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -168,7 +169,7 @@ class PaymentController extends Controller
     }
 
     // ---------- Manual ----------
-    public function manualSubmit(Request $request, Invoice $invoice, Billing $billing)
+    public function manualSubmit(Request $request, Invoice $invoice, Billing $billing, MetaTracking $meta)
     {
         $this->ownedUnpaid($request, $invoice);
         $methods = ManualPaymentMethods::available();
@@ -193,6 +194,10 @@ class PaymentController extends Controller
             'note' => $label.' from '.$data['sender'],
             'meta' => ['method' => $data['method'], 'sender' => $data['sender']],
         ]);
+
+        if ($invoice->meta_visitor) {
+            $meta->action($request, 'AddPaymentInfo', $meta::content($invoice->meta_visitor['content'], (float) $payment->amount), 'payment-'.$payment->id);
+        }
 
         $adminEmail = Setting::get('company_email');
         if (filled($adminEmail)) {

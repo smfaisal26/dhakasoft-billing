@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
 use App\Http\Controllers\Admin\FreeItemController as FI;
+use App\Http\Controllers\Admin\MetaPixelController as MP;
 use App\Http\Controllers\Admin\OfferController as AO;
 use App\Http\Controllers\Admin\PostController as PO;
 use App\Http\Controllers\Admin\ServerController as S;
@@ -166,6 +167,9 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::post('/coupons/{coupon}/delete', [CP::class, 'delete'])->name('coupons.delete');
     Route::get('/offer', [AO::class, 'form'])->name('offer');
     Route::post('/offer', [AO::class, 'save'])->name('offer.update');
+    Route::get('/pixel', [MP::class, 'form'])->name('pixel');
+    Route::post('/pixel', [MP::class, 'save'])->name('pixel.update');
+    Route::post('/pixel/test', [MP::class, 'test'])->name('pixel.test')->middleware('throttle:10,1');
     Route::get('/free', [FI::class, 'index'])->name('free');
     Route::get('/free/new', [FI::class, 'form'])->name('free.create');
     Route::post('/free', [FI::class, 'save'])->name('free.store');

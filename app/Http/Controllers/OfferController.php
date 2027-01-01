@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Domain;
 use App\Models\Service;
 use App\Services\Billing;
+use App\Services\Meta\MetaTracking;
 use App\Services\NewYearOffer;
 use App\Services\Registrars\DomainManager;
 use App\Services\WebsiteSeo;
@@ -16,15 +17,18 @@ use Illuminate\Support\Str;
 /** The New Year offer: its page on the website, and the order of a .com domain with hosting. */
 class OfferController extends Controller
 {
-    public function show(): View
+    public function show(MetaTracking $meta): View
     {
         $offer = NewYearOffer::current();
+        if ($offer) {
+            $meta->onPage('ViewContent', $meta::content(NewYearOffer::TITLE, $offer->price));
+        }
 
         return view('offer', ['front' => true, 'logoOnly' => true, 'offer' => $offer, 'seo' => $offer ? WebsiteSeo::forOffer($offer) : null]);
     }
 
     /** Checks the name the visitor typed and shows what they will pay. */
-    public function order(Request $request, DomainManager $manager): View|RedirectResponse
+    public function order(Request $request, DomainManager $manager, MetaTracking $meta): View|RedirectResponse
     {
         $offer = NewYearOffer::current();
         if (! $offer) {
@@ -33,16 +37,21 @@ class OfferController extends Controller
         $typed = is_string($request->query('domain')) ? trim($request->query('domain')) : '';
         $domain = $this->domainName($typed);
 
+        $problem = $domain ? $this->problem($domain, $manager) : ($typed === '' ? null : 'invalid');
+        if ($domain && ! $problem) {
+            $meta->onPage('AddToCart', $meta::content(NewYearOffer::TITLE, $offer->price));
+        }
+
         return view('offer-order', [
             'offer' => $offer,
             'typed' => $typed,
             'domain' => $domain,
-            'problem' => $domain ? $this->problem($domain, $manager) : ($typed === '' ? null : 'invalid'),
+            'problem' => $problem,
             'checked' => $manager->enabled(),
         ]);
     }
 
-    public function store(Request $request, Billing $billing, DomainManager $manager): RedirectResponse
+    public function store(Request $request, Billing $billing, DomainManager $manager, MetaTracking $meta): RedirectResponse
     {
         $offer = NewYearOffer::current();
         if (! $offer) {
@@ -55,6 +64,7 @@ class OfferController extends Controller
             return redirect()->route('offer.order', ['domain' => $typed]);
         }
         $invoice = $billing->orderOffer($request->user(), $offer, $domain);
+        $meta->ordered($request, $invoice, NewYearOffer::TITLE);
 
         return redirect()->route('client.invoices.show', $invoice)->with('ok', "{$domain} ও হোস্টিং অর্ডার হয়েছে। পেমেন্ট হলেই চালু হবে।");
     }

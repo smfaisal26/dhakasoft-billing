@@ -11,6 +11,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\TldPrice;
 use App\Models\User;
+use App\Services\Meta\MetaTracking;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Registrars\DomainManager;
 use App\Services\Sms\SmsWallet;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Mail;
 
 class Billing
 {
-    public function __construct(private Provisioner $provisioner, private DomainManager $domains, private SmsWallet $smsWallet) {}
+    public function __construct(private Provisioner $provisioner, private DomainManager $domains, private SmsWallet $smsWallet, private MetaTracking $meta) {}
 
     public static function money(float|string|null $amount): string
     {
@@ -301,6 +302,7 @@ class Billing
         if (! $claimed) {
             return;
         }
+        $this->meta->paid($invoice);
 
         foreach ($invoice->items()->whereNotNull('domain_id')->with('domain.user')->get() as $item) {
             $domain = $item->domain;
