@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController as A;
+use App\Http\Controllers\Admin\ClientDeleteController as CX;
 use App\Http\Controllers\Admin\ClientLoginController as CL;
 use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
@@ -136,6 +137,8 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::post('/clients/{user}/services', [A::class, 'serviceCreate'])->name('clients.services.store');
     Route::post('/clients/{user}/menus', [CM::class, 'update'])->name('clients.menus');
     Route::post('/clients/{user}/login', [CL::class, 'start'])->name('clients.login');
+    Route::get('/clients/{user}/delete', [CX::class, 'confirm'])->name('clients.delete');
+    Route::post('/clients/{user}/delete', [CX::class, 'destroy'])->name('clients.destroy');
     Route::get('/menus', [CM::class, 'index'])->name('menus');
     Route::post('/menus', [CM::class, 'saveDefaults'])->name('menus.defaults');
     Route::get('/products', [A::class, 'products'])->name('products');
