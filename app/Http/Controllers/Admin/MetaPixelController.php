@@ -30,7 +30,7 @@ class MetaPixelController extends Controller
     {
         $data = $request->validate([
             'meta_pixel_id' => ['nullable', 'regex:/^\d{10,20}$/'],
-            'meta_access_token' => ['nullable', 'string', 'max:1000', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'meta_access_token' => ['nullable', 'string', 'max:1000', 'regex:/^[A-Za-z0-9_-]{50,}$/'],
         ], [
             'meta_pixel_id.regex' => 'Pixel ID-তে শুধু সংখ্যা থাকবে (সাধারণত ১৫-১৬টা)।',
             'meta_access_token.regex' => 'Access Token ঠিকভাবে কপি হয়নি। পুরোটা আবার কপি করে দিন।',

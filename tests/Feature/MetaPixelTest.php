@@ -184,13 +184,17 @@ class MetaPixelTest extends TestCase
     public function test_the_admin_saves_the_pixel_and_never_sees_the_token_again(): void
     {
         $this->actingAs($this->client)->get(self::PANEL.'/admin/pixel')->assertForbidden();
-        $this->actingAs($this->admin)->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => '999999999999999', 'meta_access_token' => 'EAABnewtoken'])->assertSessionHasNoErrors();
-        $this->assertStringNotContainsString('EAABnewtoken', Setting::find('meta_access_token')->value);
-        $this->get(self::PANEL.'/admin/pixel')->assertOk()->assertSee('999999999999999')->assertDontSee('EAABnewtoken');
+        $token = 'EAAB'.str_repeat('x1', 60);
+        $this->actingAs($this->admin)->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => '999999999999999', 'meta_access_token' => $token])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString($token, Setting::find('meta_access_token')->value);
+        $this->get(self::PANEL.'/admin/pixel')->assertOk()->assertSee('999999999999999')->assertDontSee($token);
 
         $this->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => '999999999999999', 'meta_access_token' => '']);
-        $this->assertSame('EAABnewtoken', Crypt::decryptString(Setting::get('meta_access_token')));
+        $this->assertSame($token, Crypt::decryptString(Setting::get('meta_access_token')));
         $this->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => "1');alert(1)"])->assertSessionHasErrors('meta_pixel_id');
+
+        $this->get(self::PANEL.'/admin/pixel')->assertDontSee('type="password"', false); // the browser would fill in the admin's password
+        $this->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => '999999999999999', 'meta_access_token' => 'MyPassword123'])->assertSessionHasErrors('meta_access_token');
 
         $this->post(self::PANEL.'/admin/pixel', ['meta_pixel_id' => '']);
         $this->assertSame('', Setting::get('meta_access_token'));
