@@ -25,13 +25,13 @@
     @endif
     @if($seo ?? null)
     {{-- Fetches a page of the website when the visitor points at its link, so that it opens at once. --}}
-    <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/","/hosting","/bulk-sms","/domains","/services/*"{!! $hasBlog ? ',"/blog","/blog/*"' : '' !!}]},"eagerness":"moderate"}]}</script>
+    <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/","/hosting","/bulk-sms","/domains","/services/*","/free"{!! $hasBlog ? ',"/blog","/blog/*"' : '' !!}]},"eagerness":"moderate"}]}</script>
     @endif
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
 @php($menu = $front || ! auth()->check() ? [] : ($admin
-    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
+    ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.free' => ['ফ্রি', '🎁'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
     : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
 @php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
 @php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))
@@ -62,6 +62,7 @@
             <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">Domain</a>
             <a href="{{ route('packages', 'hosting') }}" class="hover:text-indigo-700">Hosting</a>
             <a href="{{ route('packages', 'bulk-sms') }}" class="hover:text-indigo-700">Bulk SMS</a>
+            <a href="{{ route('free') }}" class="hover:text-indigo-700">Free</a>
             @if($hasBlog)<a href="{{ route('blog') }}" class="hover:text-indigo-700">Blog</a>@endif
         </nav>
         @endif
@@ -70,6 +71,7 @@
             @if($front && auth()->check())
                 <a href="{{ route(auth()->user()->isAdmin() ? 'admin.dashboard' : 'client.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">{{ auth()->user()->isAdmin() ? 'Admin Panel' : 'My Account' }}</a>
             @endif
+            @if($front)<a href="{{ route('free') }}" class="lg:hidden font-semibold text-indigo-700">Free</a>@endif
             @guest
                 <a href="{{ route('login') }}">Login</a>
                 <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">Register</a>

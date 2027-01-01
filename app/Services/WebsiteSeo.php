@@ -88,6 +88,47 @@ class WebsiteSeo
         ];
     }
 
+    /** The page of one free tool, or the list of them. */
+    public static function freeUrl(?string $tool = null): string
+    {
+        return self::base().($tool ? route('free.show', $tool, absolute: false) : route('free', absolute: false));
+    }
+
+    /** @return array{description: string, url: string, image: string, schema: array<string, mixed>} */
+    public static function forFree(): array
+    {
+        return [
+            'description' => FreeContent::DESCRIPTION,
+            'url' => self::freeUrl(),
+            'image' => self::base().'/images/share.jpg',
+            'schema' => ['@context' => 'https://schema.org', '@graph' => [self::breadcrumbs([FreeContent::TITLE => self::freeUrl()])]],
+        ];
+    }
+
+    /** @return array{description: string, url: string, image: string, schema: array<string, mixed>} */
+    public static function forFreeTool(string $tool): array
+    {
+        ['name' => $name, 'description' => $description] = FreeContent::TOOLS[$tool];
+
+        return [
+            'description' => $description,
+            'url' => self::freeUrl($tool),
+            'image' => self::base().'/images/share.jpg',
+            'schema' => ['@context' => 'https://schema.org', '@graph' => [
+                [
+                    '@type' => 'WebApplication',
+                    'name' => $name,
+                    'description' => $description,
+                    'url' => self::freeUrl($tool),
+                    'applicationCategory' => 'UtilitiesApplication',
+                    'operatingSystem' => 'Any',
+                    'offers' => ['@type' => 'Offer', 'price' => 0, 'priceCurrency' => 'BDT'],
+                ],
+                self::breadcrumbs([FreeContent::TITLE => self::freeUrl(), $name => self::freeUrl($tool)]),
+            ]],
+        ];
+    }
+
     /**
      * @param  array<string, string>  $pages  name => address, below the front page
      * @return array<string, mixed>

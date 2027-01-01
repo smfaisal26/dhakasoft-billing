@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\TldPrice;
 use App\Models\User;
+use App\Services\FreeContent;
 use App\Services\WebsiteContent;
 use App\Services\WebsiteSeo;
 use Illuminate\Contracts\View\View;
@@ -108,6 +109,9 @@ class HomeController extends Controller
     public function sitemap(): Response
     {
         $urls = array_map(fn (string $page): array => ['loc' => WebsiteSeo::url($page)], array_keys(WebsiteContent::PAGES));
+        foreach ([null, ...array_keys(FreeContent::TOOLS)] as $tool) {
+            $urls[] = ['loc' => WebsiteSeo::freeUrl($tool)];
+        }
         $posts = Post::published()->latest('published_at')->get(['slug', 'published_at', 'updated_at']);
         if ($posts->isNotEmpty()) {
             $urls[] = ['loc' => WebsiteSeo::blogUrl()];

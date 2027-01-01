@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ClientLoginController as CL;
 use App\Http\Controllers\Admin\ClientMenuController as CM;
 use App\Http\Controllers\Admin\CouponController as CP;
 use App\Http\Controllers\Admin\DomainController as AD;
+use App\Http\Controllers\Admin\FreeItemController as FI;
 use App\Http\Controllers\Admin\PostController as PO;
 use App\Http\Controllers\Admin\ServerController as S;
 use App\Http\Controllers\Admin\SmsController as SA;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Client\DomainController as D;
 use App\Http\Controllers\Client\SmsContactController as SG;
 use App\Http\Controllers\Client\SmsController as SC;
 use App\Http\Controllers\Client\SmsResellerController as SR;
+use App\Http\Controllers\FreeController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PaymentController as P;
 use App\Http\Controllers\TicketController as T;
@@ -23,6 +25,7 @@ use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\ClientMenuAccess;
 use App\Http\Middleware\SmsAccess;
 use App\Http\Middleware\SmsApiKey;
+use App\Services\FreeContent;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home')->middleware(ClientMenuAccess::class);
@@ -31,6 +34,9 @@ Route::get('/{section}', [HomeController::class, 'packages'])->whereIn('section'
 Route::get('/services/{service}', [HomeController::class, 'service'])->whereIn('service', HomeController::servicePages())->name('services.show');
 Route::get('/blog', [BlogController::class, 'index'])->name('blog');
 Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
+Route::get('/free', [FreeController::class, 'index'])->name('free');
+Route::get('/free/downloads/{item}', [FreeController::class, 'download'])->name('free.download');
+Route::get('/free/{tool}', [FreeController::class, 'show'])->whereIn('tool', array_keys(FreeContent::TOOLS))->name('free.show');
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 // The one-link SMS API. Clients' programs call it, so it has no session and no CSRF check.
@@ -150,6 +156,12 @@ Route::middleware(['auth', AdminOnly::class])->prefix('admin')->name('admin.')->
     Route::get('/coupons/{coupon}/edit', [CP::class, 'form'])->name('coupons.edit');
     Route::post('/coupons/{coupon}', [CP::class, 'save'])->name('coupons.update');
     Route::post('/coupons/{coupon}/delete', [CP::class, 'delete'])->name('coupons.delete');
+    Route::get('/free', [FI::class, 'index'])->name('free');
+    Route::get('/free/new', [FI::class, 'form'])->name('free.create');
+    Route::post('/free', [FI::class, 'save'])->name('free.store');
+    Route::get('/free/{item}/edit', [FI::class, 'form'])->name('free.edit');
+    Route::post('/free/{item}', [FI::class, 'save'])->name('free.update');
+    Route::post('/free/{item}/delete', [FI::class, 'delete'])->name('free.delete');
     Route::get('/posts', [PO::class, 'index'])->name('posts');
     Route::get('/posts/new', [PO::class, 'form'])->name('posts.create');
     Route::post('/posts', [PO::class, 'save'])->name('posts.store');
