@@ -31,6 +31,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SmsController extends Controller
 {
+    /** Numbers typed in the box on the send page. Files and contact groups have their own, larger limit. */
+    public const MAX_TYPED_NUMBERS = 50;
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -63,6 +66,7 @@ class SmsController extends Controller
                 ->merge(array_diff($gateway?->senderIdsFor($user) ?? [], [$gateway?->default_sender]))->unique(),
             'defaultMasking' => SmsRates::isMasking($gateway?->default_sender),
             'token' => (string) Str::uuid(),
+            'maxTyped' => self::MAX_TYPED_NUMBERS,
         ]);
     }
 
@@ -82,10 +86,14 @@ class SmsController extends Controller
             'scheduled_at' => 'nullable|date|after:now',
         ], ['scheduled_at.after' => 'শিডিউলের সময় এখনকার পরে হতে হবে।', 'file.extensions' => 'শুধু CSV বা TXT ফাইল দিন।']);
 
-        $typed = PhoneNumber::parseList(($data['numbers'] ?? '')."\n".PhoneNumber::fileText((string) $request->file('file')?->get()));
+        $typed = PhoneNumber::parseList($data['numbers'] ?? '');
+        if (count($typed['contacts']) > self::MAX_TYPED_NUMBERS) {
+            return back()->withInput()->with('err', 'নম্বরের ঘরে সর্বোচ্চ '.self::MAX_TYPED_NUMBERS.'টি নম্বর দেওয়া যায়। বেশি হলে ফাইল বা কন্টাক্ট গ্রুপ দিন।');
+        }
+        $file = PhoneNumber::parseList(PhoneNumber::fileText((string) $request->file('file')?->get()));
         $saved = SmsContact::whereIn('group_id', $data['groups'] ?? [])->pluck('name', 'phone')->map(fn ($name) => (string) $name)->all();
-        // A name saved in a group wins over a bare number typed in the box.
-        $recipients = array_filter($saved, fn (string $name) => $name !== '') + array_filter($typed['contacts'], fn (string $name) => $name !== '') + $saved + $typed['contacts'];
+        // The box takes numbers only. A name saved in a group wins over one in the file.
+        $recipients = array_filter($saved, fn (string $name) => $name !== '') + array_filter($file['contacts'], fn (string $name) => $name !== '') + $saved + $file['contacts'] + array_fill_keys(array_keys($typed['contacts']), '');
 
         try {
             $campaign = $builder->create($user, [
@@ -100,7 +108,8 @@ class SmsController extends Controller
             return back()->withInput()->with('err', $e->getMessage());
         }
         $dispatcher->sendNowIfSmall($campaign);
-        $note = $typed['invalid'] ? " {$typed['invalid']}টি ভুল নম্বর বাদ গেছে।" : '';
+        $invalid = $typed['invalid'] + $file['invalid'];
+        $note = $invalid ? " {$invalid}টি ভুল নম্বর বাদ গেছে।" : '';
 
         return redirect()->route('client.sms.campaigns.show', $campaign)->with('ok', "{$campaign->total}টি নম্বরের জন্য ".SmsMoney::format($campaign->cost)." কাটা হয়েছে।{$note}");
     }
