@@ -198,9 +198,8 @@ class SmsTest extends TestCase
         $this->actingAs($this->admin())->post(route('admin.products.store'), $form)->assertRedirect(route('admin.products'));
         $this->actingAs($this->admin())->get(route('admin.products'))->assertOk()->assertSee('500,000 SMS');
 
-        foreach ([route('home'), route('client.sms.topup')] as $page) {
-            $this->actingAs($this->client)->get($page)->assertOk()->assertSeeInOrder(['Super Pack', 'non-masking', '0.25', '/sms', '125,000', '500,000', '3 Years (Carry Forward)', 'No Hidden Charge', 'All Included']);
-        }
+        $this->actingAs($this->client)->get(route('home'))->assertOk()->assertSeeInOrder(['Super Pack', 'non-masking', '0.25', '/sms', '125,000', '500,000', '3 Years (Carry Forward)', 'No Hidden Charge', 'All Included']);
+        $this->get(route('client.sms.topup'))->assertOk()->assertSee('কত টাকা যোগ করবেন')->assertDontSee('Super Pack');
     }
 
     public function test_store_groups_products_under_headings(): void

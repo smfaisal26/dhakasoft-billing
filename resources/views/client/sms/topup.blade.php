@@ -1,12 +1,6 @@
 @extends('layouts.app')
 @section('title', 'SMS ব্যালান্সে টাকা যোগ')
 @section('content')
-@if($packs->isNotEmpty())
-<h2 class="text-2xl font-bold text-center mb-6">Bulk SMS প্যাকেজ</h2>
-<div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3 mb-10">
-    @foreach($packs as $pack)@include('partials.sms-pack', ['pack' => $pack])@endforeach
-</div>
-@endif
 <div class="max-w-xl mx-auto space-y-6">
     <h1 class="text-2xl font-bold">SMS ব্যালান্সে টাকা যোগ</h1>
     <div class="bg-white rounded-xl shadow p-6 grid grid-cols-3 gap-4">
