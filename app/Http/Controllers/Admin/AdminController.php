@@ -94,7 +94,7 @@ class AdminController extends Controller
     public function productForm(?Product $product = null)
     {
         return view('admin.product-form', [
-            'product' => $product ?? new Product(['type' => Product::HOSTING, 'active' => true, 'requires_domain' => true, 'module' => 'none']),
+            'product' => $product ?? new Product(['type' => array_key_first(Product::types()), 'active' => true, 'requires_domain' => true, 'module' => 'none']),
             'servers' => Server::orderBy('name')->get(),
         ]);
     }
@@ -103,7 +103,7 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:150',
-            'type' => ['required', Rule::in(array_keys(Product::TYPES))],
+            'type' => ['required', Rule::in(array_keys(Product::types()))],
             'module' => 'nullable|in:none,cpanel',
             'server_id' => 'nullable|exists:servers,id',
             'package_name' => 'nullable|string|max:100',
@@ -272,7 +272,7 @@ class AdminController extends Controller
                     'quantity' => $quantity,
                     'rate' => $i['rate'],
                     'amount' => round((float) $quantity * (float) $i['rate'], 2),
-                    'sms_topup' => (bool) ($i['sms_topup'] ?? false),
+                    'sms_topup' => ! config('app.sms_url') && ($i['sms_topup'] ?? false),
                 ];
             })->values()->all();
         if (! $items) {

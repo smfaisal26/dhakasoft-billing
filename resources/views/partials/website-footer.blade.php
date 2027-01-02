@@ -7,8 +7,18 @@
         <div>
             <a href="{{ route('home') }}" class="inline-block bg-white rounded-xl px-4 py-3"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" loading="lazy" class="h-9 w-auto"></a>
             <p class="mt-4 text-lg font-semibold text-white">Think Business, Think Dhaka Soft</p>
-            <p class="mt-1">Websites, software, hosting and marketing for your business.</p>
+            <p class="mt-1">{{ $smsOnly ? 'Bulk SMS for offers, notices and reminders.' : 'Websites, software, hosting and marketing for your business.' }}</p>
         </div>
+        @if($smsOnly)
+        <nav aria-label="Bulk SMS">
+            <h2 class="{{ $heading }}">Bulk SMS</h2>
+            <ul class="mt-3">
+                @foreach(['packages' => 'Packages', 'features' => 'Features', 'api' => 'SMS API'] as $part => $label)
+                <li><a href="{{ route('home') }}#{{ $part }}" class="{{ $link }}">{{ $label }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
+        @else
         <nav aria-label="Services">
             <h2 class="{{ $heading }}">Our Services</h2>
             <ul class="mt-3 grid grid-cols-2 gap-x-5">
@@ -17,13 +27,14 @@
                 @endforeach
             </ul>
         </nav>
+        @endif
         <nav aria-label="Account">
             <h2 class="{{ $heading }}">Account</h2>
             <ul class="mt-3">
                 <li><a href="{{ route('login') }}" class="{{ $link }}">Login</a></li>
                 <li><a href="{{ route('register') }}" class="{{ $link }}">Register</a></li>
                 <li><a href="{{ route('client.tickets') }}" class="{{ $link }}">Support</a></li>
-                <li><a href="{{ route('free') }}" class="{{ $link }}">Free Tools</a></li>
+                @unless($smsOnly)<li><a href="{{ route('free') }}" class="{{ $link }}">Free Tools</a></li>@endunless
                 @if($hasBlog)<li><a href="{{ route('blog') }}" class="{{ $link }}">Blog</a></li>@endif
             </ul>
         </nav>

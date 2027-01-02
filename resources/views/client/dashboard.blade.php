@@ -3,6 +3,9 @@
 @section('content')
 <h1 class="text-2xl font-bold mb-6">স্বাগতম, {{ auth()->user()->name }}</h1>
 <div class="grid sm:grid-cols-3 gap-4 mb-8">
+    @if(config('app.sms_only') && auth()->user()->hasSmsMenu())
+    <a href="{{ route('client.sms.index') }}" class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">SMS ব্যালান্স</div><div class="text-3xl font-bold text-indigo-700">{{ \App\Services\Sms\SmsMoney::format(auth()->user()->sms_balance) }}</div></a>
+    @endif
     @if(auth()->user()->hasMenu('services'))
     <a href="{{ route('client.services') }}" class="bg-white rounded-xl shadow p-5"><div class="text-sm text-slate-500">চালু সার্ভিস</div><div class="text-3xl font-bold">{{ $activeServices }}</div></a>
     @endif
@@ -22,6 +25,13 @@
             <span class="flex items-center gap-3"><b>{{ \App\Services\Billing::money($inv->total) }}</b><a href="{{ route('client.invoices.show', $inv) }}" class="bg-indigo-600 text-white rounded px-3 py-1 text-sm">পে করুন</a></span>
         </div>
     @endforeach
+</div>
+@endif
+@if(config('app.sms_only') && auth()->user()->hasSmsMenu())
+<div class="flex flex-wrap gap-3 mb-8">
+    <a href="{{ route('client.sms.compose') }}" class="bg-indigo-600 text-white rounded-lg px-5 py-2.5 font-semibold">SMS পাঠান</a>
+    <a href="{{ route('client.sms.campaigns') }}" class="border bg-white rounded-lg px-5 py-2.5 font-semibold">রিপোর্ট</a>
+    <a href="{{ route('client.sms.topup') }}" class="border bg-white rounded-lg px-5 py-2.5 font-semibold">টাকা যোগ করুন</a>
 </div>
 @endif
 @if(auth()->user()->hasMenu('services'))

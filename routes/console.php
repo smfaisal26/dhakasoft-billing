@@ -14,6 +14,10 @@ Artisan::command('billing:run', function (Billing $billing) {
 Schedule::command('billing:run')->dailyAt('09:00')->timezone('Asia/Dhaka');
 
 Artisan::command('sms:send', function (SmsDispatcher $dispatcher) {
+    // Once SMS has its own site, campaigns are sent from there and only there.
+    if (config('app.sms_url')) {
+        return;
+    }
     $this->info('SMS handled: '.$dispatcher->run());
 })->purpose('Send queued and scheduled bulk SMS');
 

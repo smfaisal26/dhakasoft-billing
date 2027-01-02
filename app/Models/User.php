@@ -58,6 +58,9 @@ class User extends Authenticatable
     /** Whether this account gets a client panel menu: the admin's choice for the account, else the one for everyone. */
     public function hasMenu(string $key): bool
     {
+        if (! isset(ClientMenu::items()[$key])) {
+            return false;
+        }
         if ($key === ClientMenu::SMS) {
             return $this->hasSmsMenu();
         }

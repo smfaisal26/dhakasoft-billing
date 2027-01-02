@@ -8,6 +8,7 @@
 </div>
 <div class="grid lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6">
+        @unless(config('app.sms_only'))
         <div class="bg-white rounded-xl shadow">
             <div class="p-5 border-b font-semibold">সার্ভিস</div>
             <table class="w-full text-sm">
@@ -16,6 +17,7 @@
                 @empty <tr><td class="p-5 text-slate-500">কোনো সার্ভিস নেই।</td></tr> @endforelse
             </table>
         </div>
+        @endunless
         <div class="bg-white rounded-xl shadow"><div class="p-5 border-b font-semibold">ইনভয়েস</div>@include('admin._invoices_table', ['invoices' => $client->invoices])</div>
         <div class="bg-white rounded-xl shadow p-5"><div class="font-semibold mb-3">টিকেট</div>
             @forelse($client->tickets as $t)<a href="{{ route('admin.tickets.show', $t) }}" class="flex justify-between py-2 border-t text-sm"><span>#{{ $t->id }} {{ $t->subject }}</span>@include('partials.status', ['s' => $t->status])</a>@empty<p class="text-sm text-slate-500">নেই</p>@endforelse
@@ -26,8 +28,10 @@
         <h3 class="font-semibold mb-3">নতুন অর্ডার দিন</h3>
         <form method="POST" action="{{ route('admin.clients.services.store', $client) }}" class="space-y-3">@csrf
             <select name="product_id" class="w-full border rounded-lg px-3 py-2">@foreach($products as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select>
+            @unless(config('app.sms_only'))
             <select name="billing_cycle" class="w-full border rounded-lg px-3 py-2"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
             <input name="domain" placeholder="ডোমেইন (ঐচ্ছিক)" class="w-full border rounded-lg px-3 py-2">
+            @endunless
             <button class="w-full bg-indigo-600 text-white rounded-lg py-2 font-semibold">অর্ডার + ইনভয়েস</button>
         </form>
     </div>

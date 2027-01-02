@@ -22,6 +22,12 @@ class Product extends Model
         'service' => 'অন্যান্য সার্ভিস',
     ];
 
+    /** @return array<string, string> the types this installation sells */
+    public static function types(): array
+    {
+        return config('app.sms_only') ? [self::SMS => self::TYPES[self::SMS]] : self::TYPES;
+    }
+
     protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'price_once', 'setup_fee', 'requires_domain', 'active', 'sort', 'sms_rate', 'sms_masking', 'sms_validity'];
 
     protected function casts(): array
@@ -49,9 +55,16 @@ class Product extends Model
         return $this->type === self::SMS && (float) $this->sms_rate > 0 && $this->price_once !== null;
     }
 
-    /** A reseller's client gets SMS balance from the reseller, so packages are not for them. */
+    /**
+     * A reseller's client gets SMS balance from the reseller, so packages are not for them.
+     * Once SMS has its own site, nobody can buy SMS here.
+     */
     public function isOpenTo(?User $user): bool
     {
+        if ($this->type === self::SMS && config('app.sms_url')) {
+            return false;
+        }
+
         return ! $this->isSmsPack() || $user?->sms_parent_id === null;
     }
 

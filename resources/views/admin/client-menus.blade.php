@@ -17,7 +17,7 @@
         @forelse($clients as $c)
             <tr class="border-t">
                 <td class="p-3">{{ $c->name }}<div class="text-xs text-slate-500">{{ $c->email }}</div></td>
-                <td class="p-3"><div class="flex flex-wrap gap-1">@foreach(\App\Services\ClientMenu::ITEMS as $key => $item)@if($c->hasMenu($key))<span class="bg-slate-100 rounded px-2 py-0.5 text-xs whitespace-nowrap">{{ $item['label'] }}</span>@endif @endforeach</div></td>
+                <td class="p-3"><div class="flex flex-wrap gap-1">@foreach(\App\Services\ClientMenu::items() as $key => $item)@if($c->hasMenu($key))<span class="bg-slate-100 rounded px-2 py-0.5 text-xs whitespace-nowrap">{{ $item['label'] }}</span>@endif @endforeach</div></td>
                 <td class="p-3 whitespace-nowrap">@if($c->hasOwnMenus())<span class="bg-amber-100 text-amber-800 rounded px-2 py-0.5 text-xs">আলাদা</span>@else<span class="text-xs text-slate-500">সবার মতো</span>@endif</td>
                 <td class="p-3 text-right whitespace-nowrap"><a href="{{ route('admin.clients.show', $c) }}#menus" class="text-indigo-600">মেনু বদলান</a></td>
             </tr>
