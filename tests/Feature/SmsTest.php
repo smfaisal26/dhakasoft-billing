@@ -337,7 +337,8 @@ class SmsTest extends TestCase
         $this->fakeAlpha();
         $this->fund(10);
 
-        $this->send(['numbers' => "01711111111, Karim\n+8801811111111\n01711111111\n0123", 'message' => 'Hi {name}'])->assertRedirect()->assertSessionHasNoErrors();
+        $file = UploadedFile::fake()->createWithContent('list.csv', "01711111111, Karim\n");
+        $this->send(['numbers' => "+8801811111111, Rahim\n01711111111\n0123", 'file' => $file, 'message' => 'Hi {name}'])->assertRedirect()->assertSessionHasNoErrors();
 
         Http::assertSentCount(2);
         Http::assertSent(fn (Request $r) => $r['to'] === '8801711111111' && $r['msg'] === 'Hi Karim');
@@ -345,6 +346,19 @@ class SmsTest extends TestCase
         $this->assertBalance(8, $this->client);
         $this->assertSame('completed', SmsCampaign::sole()->status);
         $this->assertSame(['sent'], SmsMessage::distinct()->pluck('status')->all());
+    }
+
+    public function test_the_number_box_takes_at_most_fifty_numbers_but_a_file_can_hold_more(): void
+    {
+        $this->fakeAlpha();
+        $this->fund(200);
+
+        $this->send(['numbers' => $this->numbers(51)])->assertSessionHas('err')->assertSessionHasInput('numbers');
+        $this->assertSame(0, SmsCampaign::count());
+
+        $this->send(['numbers' => $this->numbers(50)."\n01710000001"])->assertSessionMissing('err');
+        $this->send(['numbers' => '', 'file' => UploadedFile::fake()->createWithContent('list.csv', $this->numbers(51))])->assertSessionMissing('err');
+        $this->assertSame([50, 51], SmsCampaign::orderBy('id')->pluck('total')->all());
     }
 
     public function test_send_is_refused_without_enough_balance(): void

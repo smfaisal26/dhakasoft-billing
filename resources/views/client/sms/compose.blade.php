@@ -8,10 +8,10 @@
     <div class="lg:col-span-2 space-y-6">
         <div class="bg-white rounded-xl shadow p-6 space-y-4">
             <h2 class="font-semibold">১. কাদের পাঠাবেন</h2>
-            <div><label for="numbers" class="block text-sm mb-1">মোবাইল নম্বর (কমা দিয়ে বা প্রতি লাইনে একটা)</label>
-                <textarea id="numbers" name="numbers" rows="4" placeholder="01712345678, 01812345678&#10;01912345678, রহিম" class="{{ $in }} font-mono text-sm">{{ old('numbers') }}</textarea>
-                <p class="text-xs text-slate-500 mt-1">লাইনে নম্বরের পাশে নাম লিখলে মেসেজে {name} বসবে।</p></div>
-            <div><label for="file" class="block text-sm mb-1">অথবা CSV / TXT ফাইল</label><input id="file" type="file" name="file" accept=".csv,.txt" class="text-sm"><p class="text-xs text-slate-500 mt-1">Excel ফাইল হলে "CSV UTF-8" হিসেবে সেভ করে দিন।</p></div>
+            <div><label for="numbers" class="block text-sm mb-1">মোবাইল নম্বর (প্রতি লাইনে একটা)</label>
+                <textarea id="numbers" name="numbers" rows="6" placeholder="01712345678&#10;01812345678&#10;01912345678" class="{{ $in }} font-mono text-sm">{{ old('numbers') }}</textarea>
+                <p class="text-xs text-slate-500 mt-1">সর্বোচ্চ {{ $maxTyped }}টি নম্বর (<span id="typed-count">0</span>/{{ $maxTyped }})। এর বেশি হলে নিচে ফাইল বা কন্টাক্ট গ্রুপ দিন।</p></div>
+            <div><label for="file" class="block text-sm mb-1">অথবা CSV / TXT ফাইল</label><input id="file" type="file" name="file" accept=".csv,.txt" class="text-sm"><p class="text-xs text-slate-500 mt-1">Excel ফাইল হলে "CSV UTF-8" হিসেবে সেভ করে দিন। নম্বরের পাশে নাম থাকলে মেসেজে {name} বসবে।</p></div>
             @if($groups->isNotEmpty())
                 <fieldset><legend class="text-sm mb-2">অথবা কন্টাক্ট গ্রুপ</legend><div class="grid sm:grid-cols-2 gap-2">
                 @foreach($groups as $g)
@@ -70,6 +70,9 @@
     function update() {
         const m = measure(message.value.replaceAll('{phone}', '01700000000').replaceAll('{name}', '').trim());
         $('counter').textContent = `${m.n} অক্ষর · ${m.parts} SMS · ${m.unicode ? 'বাংলা/Unicode' : 'English'}`;
+        const typed = numbers($('numbers').value);
+        $('typed-count').textContent = typed;
+        $('numbers').setCustomValidity(typed > {{ $maxTyped }} ? 'এখানে সর্বোচ্চ {{ $maxTyped }}টি নম্বর দেওয়া যায়।' : '');
         let count = numbers($('numbers').value + '\n' + fileText);
         form.querySelectorAll('[data-count]:checked').forEach(b => count += +b.dataset.count);
         $('est-count').textContent = count.toLocaleString();
@@ -77,6 +80,8 @@
     }
     form.addEventListener('input', update);
     form.addEventListener('change', update);
+    // A pasted comma list becomes one number per line.
+    $('numbers').addEventListener('change', e => { e.target.value = e.target.value.replace(/\s*[,;|\t]\s*/g, '\n'); });
     $('file').addEventListener('change', async e => { fileText = e.target.files[0] ? await e.target.files[0].text() : ''; update(); });
     $('template')?.addEventListener('change', e => { if (e.target.value) { message.value = e.target.value; update(); } });
     form.querySelectorAll('[data-insert]').forEach(b => b.addEventListener('click', () => { message.setRangeText(b.dataset.insert, message.selectionStart, message.selectionEnd, 'end'); message.focus(); update(); }));
