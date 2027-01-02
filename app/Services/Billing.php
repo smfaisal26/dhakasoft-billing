@@ -456,19 +456,24 @@ class Billing
         return $stats;
     }
 
-    public function notify(User $user, string $subject, string $body): void
+    /** @return bool whether the mail was handed over to the mail server */
+    public function notify(User $user, string $subject, string $body): bool
     {
-        $this->notifyAddress($user->email, $subject, $body, $user->name);
+        return $this->notifyAddress($user->email, $subject, $body, $user->name);
     }
 
-    public function notifyAddress(string $email, string $subject, string $body, ?string $name = null): void
+    public function notifyAddress(string $email, string $subject, string $body, ?string $name = null): bool
     {
         try {
             Mail::raw($body."\n\n-- \n".Setting::get('company_name'), function ($m) use ($email, $name, $subject) {
                 $m->to($email, $name)->subject($subject);
             });
+
+            return true;
         } catch (\Throwable $e) {
             Log::warning('Mail failed: '.$e->getMessage());
+
+            return false;
         }
     }
 }
