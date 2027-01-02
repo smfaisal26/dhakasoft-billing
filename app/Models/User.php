@@ -78,6 +78,12 @@ class User extends Authenticatable
         return $this->hidden_menus !== null || $this->sms_menu !== null;
     }
 
+    /** The admin page with an account's SMS balance and rate. The SMS site shows them on the client page itself. */
+    public static function smsAdminRoute(): string
+    {
+        return config('app.sms_only') ? 'admin.clients.show' : 'admin.sms.customers.show';
+    }
+
     public function isSmsReseller(): bool
     {
         return $this->sms_role === 'reseller';

@@ -27,6 +27,12 @@ class SmsSite
         if ($request->routeIs('client.sms.index', 'admin.sms.index')) {
             return redirect()->route($request->routeIs('admin.*') ? 'admin.dashboard' : 'client.dashboard');
         }
+        if ($request->routeIs('admin.sms.customers', 'admin.sms.customers.show') && $request->isMethodSafe()) {
+            // Both lists of accounts are one here.
+            return $request->routeIs('admin.sms.customers')
+                ? redirect()->route('admin.clients', $request->query())
+                : redirect()->route('admin.clients.show', $request->route()->originalParameter('user'));
+        }
         abort_if($request->routeIs('packages', ...self::CLOSED), 404);
 
         return $next($request);

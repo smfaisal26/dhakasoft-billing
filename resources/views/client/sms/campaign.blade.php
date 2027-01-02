@@ -5,7 +5,7 @@
 @php($n = fn ($s) => (int) ($counts[$s] ?? 0))
 <div class="flex flex-wrap gap-3 justify-between items-start mb-6">
     <div><h1 class="text-2xl font-bold">{{ $campaign->name }} @include('client.sms._status', ['s' => $campaign->status])</h1>
-        <div class="text-sm text-slate-500">@if($admin)<a class="text-indigo-600" href="{{ route('admin.sms.customers.show', $campaign->user_id) }}">{{ $campaign->user->name }}</a> &middot; {{ $campaign->gateway?->name }} &middot; @endif{{ $campaign->sender ?: 'সাধারণ নম্বর' }} &middot; {{ $campaign->type === 'promotional' ? 'প্রচার' : 'তথ্য' }} &middot; {{ ($campaign->scheduled_at ?? $campaign->created_at)->format('d M Y, h:i A') }}</div></div>
+        <div class="text-sm text-slate-500">@if($admin)<a class="text-indigo-600" href="{{ route(\App\Models\User::smsAdminRoute(), $campaign->user_id) }}">{{ $campaign->user->name }}</a> &middot; {{ $campaign->gateway?->name }} &middot; @endif{{ $campaign->sender ?: 'সাধারণ নম্বর' }} &middot; {{ $campaign->type === 'promotional' ? 'প্রচার' : 'তথ্য' }} &middot; {{ ($campaign->scheduled_at ?? $campaign->created_at)->format('d M Y, h:i A') }}</div></div>
     <div class="flex gap-2">
         @if($campaign->isOpen())<form method="POST" action="{{ route($admin ? 'admin.sms.campaigns.cancel' : 'client.sms.campaigns.cancel', $campaign) }}" onsubmit="return confirm('যেগুলো এখনো যায়নি সেগুলো বাতিল হবে আর টাকা ফেরত আসবে। বাতিল করবেন?')">@csrf<button class="border border-rose-300 text-rose-700 bg-white rounded-lg px-4 py-2 text-sm">বাতিল করুন</button></form>@endif
         @unless($admin)<a href="{{ route('client.sms.campaigns.export', $campaign) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">CSV ডাউনলোড</a>@endunless

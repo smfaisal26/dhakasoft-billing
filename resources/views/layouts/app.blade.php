@@ -46,11 +46,11 @@
 @php($smsMenu = ! $menu ? [] : ($admin
     ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'রেট ও সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
     : (! auth()->user()->hasSmsMenu() ? [] : array_filter(['client.sms.index' => 'ওভারভিউ', 'client.sms.compose' => 'SMS পাঠান', 'client.sms.campaigns' => 'রিপোর্ট', 'client.sms.groups' => 'কন্টাক্ট গ্রুপ', 'client.sms.templates' => 'টেমপ্লেট', 'client.sms.senders' => 'Sender ID', 'client.sms.topup' => 'টাকা যোগ করুন', 'client.sms.reseller' => auth()->user()->isSmsReseller() ? 'আমার ক্লায়েন্ট (রিসেলার)' : null, 'client.sms.api' => 'ডেভেলপার API']))))
-{{-- The SMS site has no BULK SMS menu: its pages are in the sidebar itself, and its overview is the dashboard. --}}
+{{-- The SMS site has no BULK SMS menu: its pages are in the sidebar itself, and its overview is the dashboard. Balances and rates are under the clients. --}}
 @if($smsOnly && $menu)
-@php($smsIcons = ['compose' => '✉️', 'campaigns' => '📊', 'customers' => '💰', 'senders' => '🏷️', 'gateways' => '🔌', 'blocks' => '🚫', 'settings' => '🎚️', 'groups' => '📒', 'templates' => '📝', 'topup' => '💳', 'reseller' => '👥', 'api' => '🧩'])
-@php($smsPages = collect($smsMenu)->except(['admin.sms.index', 'client.sms.index'])->map(fn ($label, $r) => [$label, $smsIcons[\Illuminate\Support\Str::afterLast($r, '.')]])->all())
-@php($menu = array_slice($menu, 0, 1, true) + $smsPages + $menu)
+@php($smsIcons = ['compose' => '✉️', 'campaigns' => '📊', 'senders' => '🏷️', 'gateways' => '🔌', 'blocks' => '🚫', 'settings' => '🎚️', 'groups' => '📒', 'templates' => '📝', 'topup' => '💳', 'reseller' => '👥', 'api' => '🧩'])
+@php($smsPages = collect($smsMenu)->except(['admin.sms.index', 'client.sms.index', 'admin.sms.customers'])->map(fn ($label, $r) => [$label, $smsIcons[\Illuminate\Support\Str::afterLast($r, '.')]])->all())
+@php($menu = array_slice($menu, 0, $admin ? 2 : 1, true) + $smsPages + $menu)
 @php($smsMenu = [])
 @endif
 @php($smsOpen = request()->routeIs('*.sms.*'))
