@@ -74,13 +74,16 @@ return [
     |
     | "sms_only" turns this installation into the separate bulk SMS site: no hosting, domains or company website.
     | "sms_url" is set on the billing installation once that site is live. Its BULK SMS pages then lead there,
-    | and calls to its old SMS API links are passed on.
+    | and calls to its old SMS API links are passed on. "sms_notice_key" is the same secret on both: with it the
+    | billing site sends the company's own SMS, such as the login of a new client, through the SMS site.
     |
     */
 
     'sms_only' => (bool) env('SMS_ONLY', false),
 
     'sms_url' => env('SMS_URL'),
+
+    'sms_notice_key' => env('SMS_NOTICE_KEY'),
 
     /*
     |--------------------------------------------------------------------------

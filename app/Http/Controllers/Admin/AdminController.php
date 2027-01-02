@@ -11,6 +11,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\AccountDetails;
 use App\Services\Billing;
 use App\Services\Provisioning\Provisioner;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +62,7 @@ class AdminController extends Controller
         return view('admin.client-form', ['client' => $user ?? new User]);
     }
 
-    public function clientSave(Request $request, ?User $user = null)
+    public function clientSave(Request $request, AccountDetails $details, ?User $user = null)
     {
         $user ??= new User(['role' => 'client']);
         $data = $request->validate([
@@ -77,8 +78,21 @@ class AdminController extends Controller
             unset($data['password']);
         }
         $user->fill($data)->save();
+        $page = redirect()->route('admin.clients.show', $user);
+        if (! $user->wasRecentlyCreated || $user->status !== 'active') {
+            return $page->with('ok', 'ক্লায়েন্ট সেভ হয়েছে।');
+        }
 
-        return redirect()->route('admin.clients.show', $user)->with('ok', 'ক্লায়েন্ট সেভ হয়েছে।');
+        $sent = $details->send($user, $data['password']);
+        $ways = array_keys(array_filter(['ইমেইলে' => $sent['email'], 'SMS-এ' => $sent['sms']]));
+        $failed = array_keys(array_filter(['ইমেইল' => ! $sent['email'], 'SMS' => $sent['sms'] === false]));
+        if ($failed) {
+            $page->with('err', implode(' ও ', $failed).' পাঠানো নিশ্চিত হয়নি। লগইনের তথ্য ক্লায়েন্টকে নিজে জানিয়ে দিন।');
+        }
+
+        return $page->with('ok', 'ক্লায়েন্ট সেভ হয়েছে।'
+            .($ways ? ' লগইনের তথ্য '.implode(' ও ', $ways).' পাঠানো হয়েছে।' : '')
+            .($sent['sms'] === null ? ' সঠিক মোবাইল নম্বর নেই, তাই SMS যায়নি।' : ''));
     }
 
     public function client(User $user)
