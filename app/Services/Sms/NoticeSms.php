@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Sends the company's own SMS to a client, at the company's cost. The text may hold a password, so it is never
+ * Sends the company's own SMS to a client, at the company's cost. The text may be private, so it is never
  * saved or logged here. The billing site has no gateway of its own any more and asks the SMS site to send.
  */
 class NoticeSms
