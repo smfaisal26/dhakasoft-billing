@@ -30,7 +30,8 @@ class SmsApiMoved
         ]);
         $call = Http::withHeaders($headers)->withoutRedirecting()->connectTimeout(10)->timeout(60);
         $options = [];
-        if (! $request->isMethodSafe()) {
+        // Some programs send the key in the body of a GET call, so the body goes along whatever the method is.
+        if ($request->getContent() !== '' || $request->request->count() > 0) {
             // PHP does not keep the raw body of a multipart form, only its fields.
             if (str_starts_with((string) $request->header('Content-Type'), 'multipart/form-data')) {
                 $options['form_params'] = $request->request->all();

@@ -85,14 +85,14 @@ class AdminController extends Controller
     {
         return view('admin.client', [
             'client' => $user->load(['services.product', 'invoices' => fn ($q) => $q->latest(), 'tickets' => fn ($q) => $q->latest()]),
-            'products' => Product::where('active', true)->get(),
+            'products' => Product::where('active', true)->whereIn('type', array_keys(Product::types()))->get(),
         ]);
     }
 
     // ---------- Products ----------
     public function products()
     {
-        return view('admin.products', ['products' => Product::withCount('services')->orderBy('sort')->get()]);
+        return view('admin.products', ['products' => Product::withCount('services')->whereIn('type', array_keys(Product::types()))->orderBy('sort')->get()]);
     }
 
     public function productForm(?Product $product = null)
@@ -209,7 +209,7 @@ class AdminController extends Controller
 
     public function serviceCreate(Request $request, User $user, Billing $billing)
     {
-        $product = Product::findOrFail($request->input('product_id'));
+        $product = Product::whereIn('type', array_keys(Product::types()))->findOrFail($request->input('product_id'));
         if ($product->isSmsPack()) {
             if ($user->sms_parent_id !== null) {
                 return back()->with('err', 'এই ক্লায়েন্ট তার রিসেলারের কাছ থেকে SMS ব্যালান্স পান, তাই প্যাকেজ দেওয়া যাবে না।');

@@ -65,6 +65,11 @@ class User extends Authenticatable
             return $this->hasSmsMenu();
         }
 
+        // Packages are not for a reseller's client, and the SMS site has nothing else to order.
+        if ($key === 'order' && config('app.sms_only') && $this->sms_parent_id !== null) {
+            return false;
+        }
+
         return $this->isAdmin() || ! in_array($key, $this->hidden_menus ?? ClientMenu::hiddenByDefault(), true);
     }
 
