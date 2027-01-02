@@ -53,12 +53,13 @@ class AccountDetailsTest extends TestCase
 
         $mails = $this->mailTexts();
         $this->assertCount(1, $mails);
-        foreach ([route('login'), 'rahim@test.com', 'Secret#123'] as $detail) {
+        foreach ([route('login'), 'rahim@test.com'] as $detail) {
             $this->assertStringContainsString($detail, $mails[0]);
         }
+        $this->assertStringNotContainsString('Secret#123', $mails[0]);
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r): bool => $r['to'] === '8801711111111' && $r['sender_id'] === '8809600000000'
-            && str_contains($r['msg'], route('login')) && str_contains($r['msg'], 'rahim@test.com') && str_contains($r['msg'], 'Secret#123'));
+            && str_contains($r['msg'], route('login')) && str_contains($r['msg'], 'rahim@test.com') && ! str_contains($r['msg'], 'Secret#123'));
     }
 
     public function test_nothing_is_sent_for_an_edit_or_an_inactive_client(): void
@@ -99,7 +100,7 @@ class AccountDetailsTest extends TestCase
         $this->createClient()->assertSessionMissing('err');
         $this->createClient(['email' => 'karim@test.com'])->assertSessionHas('err');
 
-        Http::assertSent(fn (Request $r): bool => $r->hasHeader('Authorization', 'Bearer SHARED') && $r['to'] === '8801711111111' && str_contains($r['message'], 'Secret#123'));
+        Http::assertSent(fn (Request $r): bool => $r->hasHeader('Authorization', 'Bearer SHARED') && $r['to'] === '8801711111111' && str_contains($r['message'], 'rahim@test.com') && ! str_contains($r['message'], 'Secret#123'));
     }
 
     public function test_the_sms_site_sends_only_for_the_shared_key(): void

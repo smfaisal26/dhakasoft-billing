@@ -83,7 +83,7 @@ class AdminController extends Controller
             return $page->with('ok', 'ক্লায়েন্ট সেভ হয়েছে।');
         }
 
-        $sent = $details->send($user, $data['password']);
+        $sent = $details->send($user);
         $ways = array_keys(array_filter(['ইমেইলে' => $sent['email'], 'SMS-এ' => $sent['sms']]));
         $failed = array_keys(array_filter(['ইমেইল' => ! $sent['email'], 'SMS' => $sent['sms'] === false]));
         if ($failed) {
@@ -91,7 +91,7 @@ class AdminController extends Controller
         }
 
         return $page->with('ok', 'ক্লায়েন্ট সেভ হয়েছে।'
-            .($ways ? ' লগইনের তথ্য '.implode(' ও ', $ways).' পাঠানো হয়েছে।' : '')
+            .($ways ? ' লগইনের তথ্য '.implode(' ও ', $ways).' পাঠানো হয়েছে। পাসওয়ার্ড তাতে নেই, ক্লায়েন্টকে নিজে জানিয়ে দিন।' : '')
             .($sent['sms'] === null ? ' সঠিক মোবাইল নম্বর নেই, তাই SMS যায়নি।' : ''));
     }
 
