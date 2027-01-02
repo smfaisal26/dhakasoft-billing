@@ -96,11 +96,18 @@ class SmsController extends Controller
 
     public function customer(User $user): View
     {
-        return view('admin.sms.customer', [
-            'customer' => $user->load('smsParent', 'smsClients'),
+        return view('admin.sms.customer', ['customer' => $user] + self::accountData($user));
+    }
+
+    /** @return array<string, mixed> what an account sent and how its balance changed */
+    public static function accountData(User $user): array
+    {
+        $user->load('smsParent', 'smsClients');
+
+        return [
             'campaigns' => SmsCampaign::withProgress()->with('user', 'firstMessage')->where('user_id', $user->id)->latest('id')->take(10)->get(),
             'transactions' => SmsTransaction::where('user_id', $user->id)->latest('id')->paginate(20),
-        ]);
+        ];
     }
 
     public function customerUpdate(Request $request, User $user): RedirectResponse
@@ -126,7 +133,7 @@ class SmsController extends Controller
             $user->save();
         });
 
-        return back()->with('ok', 'রেট সেভ হয়েছে।');
+        return back()->with('ok', 'রেট ও অ্যাকাউন্টের ধরন সেভ হয়েছে।');
     }
 
     /** Give or hide BULK SMS for one account, or let it follow the general setting. */

@@ -49,7 +49,10 @@ class AdminController extends Controller
     // ---------- Clients ----------
     public function clients(Request $request)
     {
-        $q = User::where('role', 'client')->withCount('services');
+        // The SMS site lists admins too: they send from their own balance.
+        $q = config('app.sms_only')
+            ? User::with('smsParent')->withCount('smsClients')->when($request->query('role') === 'reseller', fn ($w) => $w->where('sms_role', 'reseller'))
+            : User::where('role', 'client')->withCount('services');
         if ($s = $request->query('q')) {
             $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('email', 'like', "%$s%")->orWhere('phone', 'like', "%$s%"));
         }
@@ -100,7 +103,7 @@ class AdminController extends Controller
         return view('admin.client', [
             'client' => $user->load(['services.product', 'invoices' => fn ($q) => $q->latest(), 'tickets' => fn ($q) => $q->latest()]),
             'products' => Product::where('active', true)->whereIn('type', array_keys(Product::types()))->get(),
-        ]);
+        ] + (config('app.sms_only') ? SmsController::accountData($user) : []));
     }
 
     // ---------- Products ----------

@@ -6,7 +6,7 @@
 <div class="bg-white rounded-xl shadow overflow-x-auto"><table class="w-full text-sm">
     <thead class="bg-slate-50 text-left"><tr><th class="p-3">নাম</th><th class="p-3">ধরন</th><th class="p-3 text-right">রেট</th><th class="p-3 text-right">ব্যালান্স</th><th class="p-3">মেনু</th><th class="p-3"></th></tr></thead><tbody>
     @foreach($customers as $c)<tr class="border-t hover:bg-slate-50"><td class="p-3"><a class="text-indigo-600 font-medium" href="{{ route('admin.sms.customers.show', $c) }}">{{ $c->name }}</a><div class="text-xs text-slate-500">{{ $c->email }} {{ $c->phone }}</div></td>
-        <td class="p-3">@if($c->isAdmin()) অ্যাডমিন @elseif($c->isSmsReseller()) <b class="text-indigo-700">রিসেলার</b> ({{ $c->sms_clients_count }} ক্লায়েন্ট) @elseif($c->smsParent) {{ $c->smsParent->name }}-এর ক্লায়েন্ট @else ক্লায়েন্ট @endif</td>
+        <td class="p-3">@include('admin.sms._type', ['customer' => $c])</td>
         <td class="p-3 text-right">{{ \App\Services\Sms\SmsRates::label($c, false) }}@if($c->sms_rate)<div class="text-xs text-slate-500">আলাদা রেট</div>@endif</td><td class="p-3 text-right font-semibold">{{ \App\Services\Sms\SmsMoney::format($c->sms_balance) }}</td><td class="p-3 whitespace-nowrap {{ $c->hasSmsMenu() ? 'text-emerald-700' : 'text-slate-500' }}">{{ $c->hasSmsMenu() ? 'পাচ্ছে' : 'পাচ্ছে না' }}</td><td class="p-3 text-right"><a href="{{ route('admin.sms.customers.show', $c) }}" class="inline-block border rounded-lg px-3 py-1.5 whitespace-nowrap">রেট / ব্যালান্স / মেনু</a></td></tr>@endforeach
     </tbody></table></div>
 <div class="mt-4">{{ $customers->links() }}</div>

@@ -6,7 +6,7 @@
     @forelse($campaigns as $c)
         <tr class="border-t hover:bg-slate-50">
             <td class="p-3"><a class="text-indigo-600 font-medium" href="{{ route($admin ? 'admin.sms.campaigns.show' : 'client.sms.campaigns.show', $c) }}">{{ $c->name }}</a><div class="text-xs text-slate-500 truncate max-w-[240px]">{{ $c->message }}</div></td>
-            @if($admin)<td class="p-3"><a class="text-indigo-600" href="{{ route('admin.sms.customers.show', $c->user_id) }}">{{ $c->user->name }}</a></td>@endif
+            @if($admin)<td class="p-3"><a class="text-indigo-600" href="{{ route(\App\Models\User::smsAdminRoute(), $c->user_id) }}">{{ $c->user->name }}</a></td>@endif
             <td class="p-3 whitespace-nowrap"><span class="font-mono">{{ $c->firstMessage?->phone ?? '-' }}</span>@if($c->total > 1)<div class="text-xs"><a class="text-indigo-600" href="{{ route($admin ? 'admin.sms.campaigns.show' : 'client.sms.campaigns.show', $c) }}">আরও {{ number_format($c->total - 1) }}টি নম্বর দেখুন</a></div>@endif</td>
             <td class="p-3 text-emerald-700">{{ number_format($c->sent_count) }}</td>
             <td class="p-3 {{ $c->failed_count ? 'text-rose-700' : 'text-slate-400' }}">{{ number_format($c->failed_count) }}</td>

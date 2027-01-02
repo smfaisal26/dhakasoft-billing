@@ -1,14 +1,21 @@
 @extends('layouts.app')
 @section('title', $client->name)
 @section('content')
+@php($smsOnly = (bool) config('app.sms_only'))
 <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
     <div><h1 class="text-2xl font-bold">{{ $client->name }} @include('partials.status', ['s' => $client->status])</h1>
-        <div class="text-sm text-slate-500">{{ $client->company }} &middot; {{ $client->email }} &middot; {{ $client->phone }}</div></div>
-    <div class="flex flex-wrap gap-2"><form method="POST" action="{{ route('admin.clients.login', $client) }}">@csrf<button class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm font-semibold">ক্লায়েন্ট প্যানেলে লগইন</button></form><a href="{{ route('admin.sms.customers.show', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">{{ config('app.sms_only') ? 'ব্যালান্স ও রেট' : 'BULK SMS' }}</a><a href="{{ route('admin.clients.edit', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">এডিট</a><a href="{{ route('admin.invoices.create', ['user' => $client->id]) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">+ ইনভয়েস</a>@unless($client->isAdmin())<a href="{{ route('admin.clients.delete', $client) }}" class="border border-rose-300 text-rose-700 bg-white rounded-lg px-4 py-2 text-sm">ডিলিট</a>@endunless</div>
+        <div class="text-sm text-slate-500">{{ $client->company }} &middot; {{ $client->email }} &middot; {{ $client->phone }}</div>
+        @if($smsOnly)<div class="text-sm mt-1">@include('admin.sms._type', ['customer' => $client])</div>@if(! $client->hasSmsMenu() || ! $client->canUseSms())<div class="flex flex-wrap items-center gap-2 text-sm text-rose-700 mt-1">এই অ্যাকাউন্ট থেকে SMS পাঠানো বন্ধ আছে।@unless($client->hasSmsMenu() && $client->sms_active)<form method="POST" action="{{ route('admin.sms.customers.menu', $client) }}">@csrf<input type="hidden" name="menu" value="on"><button class="border border-indigo-200 text-indigo-700 bg-white rounded-lg px-3 py-1">SMS চালু করুন</button></form>@endunless</div>@endif @endif</div>
+    <div class="flex flex-wrap gap-2">@unless($client->isAdmin())<form method="POST" action="{{ route('admin.clients.login', $client) }}">@csrf<button class="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm font-semibold">ক্লায়েন্ট প্যানেলে লগইন</button></form><a href="{{ route('admin.clients.edit', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">এডিট</a>@endunless @unless($smsOnly)<a href="{{ route('admin.sms.customers.show', $client) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">BULK SMS</a>@endunless <a href="{{ route('admin.invoices.create', ['user' => $client->id]) }}" class="border bg-white rounded-lg px-4 py-2 text-sm">+ ইনভয়েস</a>@unless($client->isAdmin())<a href="{{ route('admin.clients.delete', $client) }}" class="border border-rose-300 text-rose-700 bg-white rounded-lg px-4 py-2 text-sm">ডিলিট</a>@endunless</div>
 </div>
+@if($smsOnly)<div class="grid md:grid-cols-2 gap-6 mb-6">@include('admin.sms._money', ['customer' => $client])</div>@endif
 <div class="grid lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 space-y-6">
-        @unless(config('app.sms_only'))
+    <div class="lg:col-span-2 space-y-6 min-w-0">
+        @if($smsOnly)
+        @include('admin.sms._reseller-clients', ['customer' => $client])
+        <div class="bg-white rounded-xl shadow"><h2 class="p-5 border-b font-semibold">ক্যাম্পেইন</h2>@include('client.sms._campaigns', ['admin' => true])</div>
+        <div class="bg-white rounded-xl shadow"><h2 class="p-5 border-b font-semibold">টাকার হিসাব</h2>@include('client.sms._transactions')</div>
+        @else
         <div class="bg-white rounded-xl shadow">
             <div class="p-5 border-b font-semibold">সার্ভিস</div>
             <table class="w-full text-sm">
@@ -17,12 +24,13 @@
                 @empty <tr><td class="p-5 text-slate-500">কোনো সার্ভিস নেই।</td></tr> @endforelse
             </table>
         </div>
-        @endunless
+        @endif
         <div class="bg-white rounded-xl shadow"><div class="p-5 border-b font-semibold">ইনভয়েস</div>@include('admin._invoices_table', ['invoices' => $client->invoices])</div>
         <div class="bg-white rounded-xl shadow p-5"><div class="font-semibold mb-3">টিকেট</div>
             @forelse($client->tickets as $t)<a href="{{ route('admin.tickets.show', $t) }}" class="flex justify-between py-2 border-t text-sm"><span>#{{ $t->id }} {{ $t->subject }}</span>@include('partials.status', ['s' => $t->status])</a>@empty<p class="text-sm text-slate-500">নেই</p>@endforelse
         </div>
     </div>
+    @unless($client->isAdmin())
     <div class="space-y-6">
     <div class="bg-white rounded-xl shadow p-6">
         <h3 class="font-semibold mb-3">নতুন অর্ডার দিন</h3>
@@ -45,5 +53,6 @@
     </form>
     <script>document.querySelectorAll('#menus [name=mode]').forEach(el => el.addEventListener('change', () => { document.getElementById('menu-list').disabled = el.value !== 'own'; }));</script>
     </div>
+    @endunless
 </div>
 @endsection
