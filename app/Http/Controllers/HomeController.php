@@ -56,6 +56,10 @@ class HomeController extends Controller
 
     public function index(Request $request): View
     {
+        if (config('app.sms_only')) {
+            return $this->smsHome($request);
+        }
+
         $products = $this->products($request->user());
         $sections = collect(self::PAGES)
             ->map(fn (array $page, string $section): array => ['title' => $page['title'], 'url' => route('packages', $section), 'products' => $products->where('type', $page['type'])])
@@ -77,6 +81,17 @@ class HomeController extends Controller
             'payments' => self::paymentMethods(),
             'clientLogos' => array_map('basename', glob(public_path('images/clients/*.{png,jpg,jpeg,webp,svg}'), GLOB_BRACE) ?: []),
         ]);
+    }
+
+    /** The home page of the separate bulk SMS site: packages for clients, and what the service does for visitors. */
+    private function smsHome(Request $request): View
+    {
+        $products = $this->products($request->user())->where('type', Product::SMS);
+        if ($request->user()?->isAdmin() === false) {
+            return view('packages', ['section' => 'bulk-sms', 'offer' => null, 'title' => self::PAGES['bulk-sms']['title'], 'heading' => self::PAGES['bulk-sms']['title'], 'seo' => null, 'products' => $products]);
+        }
+
+        return view('sms-front', ['front' => true, 'seo' => WebsiteSeo::for('bulk-sms'), 'products' => $products, 'payments' => self::paymentMethods()]);
     }
 
     /** What a service without packages of its own covers, and how to ask for it. */
@@ -114,7 +129,11 @@ class HomeController extends Controller
     /** The pages of the public website, for search engines. */
     public function sitemap(): Response
     {
-        $urls = array_map(fn (string $page): array => ['loc' => WebsiteSeo::url($page)], array_keys(WebsiteContent::PAGES));
+        if (config('app.sms_only')) {
+            return $this->sitemapOf([['loc' => WebsiteSeo::url()]]);
+        }
+        $pages = array_diff(array_keys(WebsiteContent::PAGES), config('app.sms_url') ? ['bulk-sms'] : []);
+        $urls = array_values(array_map(fn (string $page): array => ['loc' => WebsiteSeo::url($page)], $pages));
         foreach ([null, ...array_keys(FreeContent::TOOLS)] as $tool) {
             $urls[] = ['loc' => WebsiteSeo::freeUrl($tool)];
         }
@@ -129,6 +148,12 @@ class HomeController extends Controller
             $urls[] = ['loc' => WebsiteSeo::postUrl($post), 'lastmod' => $post->published_at->max($post->updated_at)->toAtomString()];
         }
 
+        return $this->sitemapOf($urls);
+    }
+
+    /** @param  list<array{loc: string, lastmod?: string}>  $urls */
+    private function sitemapOf(array $urls): Response
+    {
         // The XML line is not in the view: a server with PHP's short_open_tag on reads it there as PHP code.
         return response('<?xml version="1.0" encoding="UTF-8"?>'."\n".view('sitemap', ['urls' => $urls])->render())
             ->header('Content-Type', 'application/xml');

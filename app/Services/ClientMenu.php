@@ -27,6 +27,15 @@ class ClientMenu
         self::SMS => ['label' => 'BULK SMS', 'icon' => '📨', 'route' => 'client.sms.index', 'pages' => []], // guarded by SmsAccess
     ];
 
+    /** Menus that do not exist on the separate bulk SMS site. */
+    private const NOT_ON_SMS_SITE = ['services', 'domains', 'domain_search'];
+
+    /** @return array<string, array{label: string, icon: string, route: string, pages: list<string>}> */
+    public static function items(): array
+    {
+        return config('app.sms_only') ? array_diff_key(self::ITEMS, array_flip(self::NOT_ON_SMS_SITE)) : self::ITEMS;
+    }
+
     /** @return list<string> */
     public static function hiddenByDefault(): array
     {
@@ -46,6 +55,6 @@ class ClientMenu
      */
     public static function hiddenFrom(array $selected): array
     {
-        return array_values(array_diff(array_keys(self::ITEMS), $selected, [self::SMS]));
+        return array_values(array_diff(array_keys(self::items()), $selected, [self::SMS]));
     }
 }

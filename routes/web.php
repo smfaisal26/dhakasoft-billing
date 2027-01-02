@@ -29,6 +29,7 @@ use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\ClientMenuAccess;
 use App\Http\Middleware\SmsAccess;
 use App\Http\Middleware\SmsApiKey;
+use App\Http\Middleware\SmsApiMoved;
 use App\Services\FreeContent;
 use Illuminate\Support\Facades\Route;
 
@@ -46,7 +47,7 @@ Route::get('/new-year-offer/order', [O::class, 'order'])->name('offer.order')->m
 Route::get('/domains', [D::class, 'search'])->name('domains.search')->middleware([ClientMenuAccess::class, 'throttle:30,1']);
 
 // The one-link SMS API. Clients' programs call it, so it has no session and no CSRF check.
-Route::match(['get', 'post'], '/smsapiv3', [ApiSms::class, 'link'])->name('sms.link')->withoutMiddleware('web')->middleware([SmsApiKey::class.':link', 'throttle:300,1']);
+Route::match(['get', 'post'], '/smsapiv3', [ApiSms::class, 'link'])->name('sms.link')->withoutMiddleware('web')->middleware([SmsApiMoved::class, SmsApiKey::class.':link', 'throttle:300,1']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

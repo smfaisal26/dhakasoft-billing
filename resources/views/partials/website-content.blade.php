@@ -24,7 +24,7 @@
         </details>
         @endforeach
     </div>
-    @if($content['related'] ?? [])
+    @if(($content['related'] ?? []) && ! config('app.sms_only'))
     <h2 class="mt-12 text-2xl font-bold">Related Services</h2>
     <ul class="mt-4 flex flex-wrap gap-3">
         @foreach($content['related'] as $related)

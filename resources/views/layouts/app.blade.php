@@ -5,7 +5,8 @@
 {{-- The public website is in English, the client and admin panels are in Bangla. --}}
 @php($en = $front || auth()->guest())
 {{-- The website links to the blog once it has a post. --}}
-@php($hasBlog = $en && \App\Models\Post::published()->exists())
+@php($smsOnly = config('app.sms_only'))
+@php($hasBlog = $en && ! $smsOnly && \App\Models\Post::published()->exists())
 @php($helpline = \App\Models\Setting::get('company_phone'))
 @php($phoneIcon = '<svg class="w-5 h-5 text-[#c2410c]" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.600 10.800c1.400 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.300 0 .7-.2 1l-2.300 2.200Z"/></svg>')
 <!DOCTYPE html>
@@ -26,7 +27,7 @@
     @else
     <link rel="stylesheet" href="{{ asset('assets/app.css') }}?v={{ filemtime(public_path('assets/app.css')) }}">
     @endif
-    @if($seo ?? null)
+    @if(($seo ?? null) && ! $smsOnly)
     {{-- Fetches a page of the website when the visitor points at its link, so that it opens at once. --}}
     <script type="speculationrules">{"prefetch":[{"where":{"href_matches":["/","/hosting","/bulk-sms","/domains","/services/*","/free"{!! $hasBlog ? ',"/blog","/blog/*"' : '' !!}]},"eagerness":"moderate"}]}</script>
     @endif
@@ -35,12 +36,23 @@
 @php($admin = auth()->check() && request()->routeIs('admin.*'))
 @php($menu = $front || ! auth()->check() ? [] : ($admin
     ? ['admin.dashboard' => ['ড্যাশবোর্ড', '🏠'], 'admin.clients' => ['ক্লায়েন্ট', '👥'], 'admin.menus' => ['কাস্টমার মেনু', '☰'], 'admin.products' => ['প্রোডাক্ট', '📦'], 'admin.services' => ['সার্ভিস', '🖥️'], 'admin.domains' => ['ডোমেইন', '🌐'], 'admin.tlds' => ['TLD দাম', '🏷️'], 'admin.coupons' => ['কুপন', '🎟️'], 'admin.offer' => ['নিউ ইয়ার অফার', '🎉'], 'admin.pixel' => ['ফেসবুক পিক্সেল', '📈'], 'admin.invoices' => ['ইনভয়েস', '🧾'], 'admin.payments' => ['পেমেন্ট', '💳'], 'admin.tickets' => ['টিকেট', '💬'], 'admin.posts' => ['ব্লগ', '✍️'], 'admin.free' => ['ফ্রি', '🎁'], 'admin.servers' => ['সার্ভার', '🗄️'], 'admin.settings' => ['সেটিংস', '⚙️']]
-    : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::ITEMS)->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
+    : ['client.dashboard' => ['ড্যাশবোর্ড', '🏠']] + collect(\App\Services\ClientMenu::items())->except('sms')->filter(fn ($item, $key) => auth()->user()->hasMenu($key))->mapWithKeys(fn ($item) => [$item['route'] => [$item['label'], $item['icon']]])->all()))
+@if($smsOnly && $admin)
+@php($menu = array_diff_key($menu, array_flip(['admin.services', 'admin.domains', 'admin.tlds', 'admin.coupons', 'admin.offer', 'admin.pixel', 'admin.posts', 'admin.free', 'admin.servers'])))
+@php($menu['admin.products'][0] = 'SMS প্যাকেজ')
+@endif
 @php($clientLogin = auth()->check() && session()->has(\App\Http\Controllers\Admin\ClientLoginController::SESSION_KEY))
 @php($homeUrl = route($menu && ! auth()->user()->hasMenu('order') ? 'client.dashboard' : 'home'))
 @php($smsMenu = ! $menu ? [] : ($admin
     ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'রেট ও সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
     : (! auth()->user()->hasSmsMenu() ? [] : array_filter(['client.sms.index' => 'ওভারভিউ', 'client.sms.compose' => 'SMS পাঠান', 'client.sms.campaigns' => 'রিপোর্ট', 'client.sms.groups' => 'কন্টাক্ট গ্রুপ', 'client.sms.templates' => 'টেমপ্লেট', 'client.sms.senders' => 'Sender ID', 'client.sms.topup' => 'টাকা যোগ করুন', 'client.sms.reseller' => auth()->user()->isSmsReseller() ? 'আমার ক্লায়েন্ট (রিসেলার)' : null, 'client.sms.api' => 'ডেভেলপার API']))))
+{{-- The SMS site has no BULK SMS menu: its pages are in the sidebar itself, and its overview is the dashboard. --}}
+@if($smsOnly && $menu)
+@php($smsIcons = ['compose' => '✉️', 'campaigns' => '📊', 'customers' => '💰', 'senders' => '🏷️', 'gateways' => '🔌', 'blocks' => '🚫', 'settings' => '🎚️', 'groups' => '📒', 'templates' => '📝', 'topup' => '💳', 'reseller' => '👥', 'api' => '🧩'])
+@php($smsPages = collect($smsMenu)->except(['admin.sms.index', 'client.sms.index'])->map(fn ($label, $r) => [$label, $smsIcons[\Illuminate\Support\Str::afterLast($r, '.')]])->all())
+@php($menu = array_slice($menu, 0, 1, true) + $smsPages + $menu)
+@php($smsMenu = [])
+@endif
 @php($smsOpen = request()->routeIs('*.sms.*'))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
 <div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
@@ -59,7 +71,13 @@
             </button>
         @endif
         <a href="{{ $homeUrl }}" class="flex items-center gap-2"><img src="{{ asset('images/logo.png') }}" alt="{{ $company }}" width="704" height="144" class="h-8 w-auto">@if($admin)<span class="text-xs font-bold bg-amber-400 text-slate-900 rounded px-2">ADMIN</span>@endif</a>
-        @if($front && ! $logoOnly)
+        @if($front && $smsOnly)
+        <nav class="hidden lg:flex items-center gap-6 ml-8 font-medium">
+            <a href="#packages" class="hover:text-indigo-700">Packages</a>
+            <a href="#features" class="hover:text-indigo-700">Features</a>
+            <a href="#api" class="hover:text-indigo-700">SMS API</a>
+        </nav>
+        @elseif($front && ! $logoOnly)
         <nav class="hidden lg:flex items-center gap-6 ml-8 font-medium">
             <a href="{{ route('home') }}#services" class="hover:text-indigo-700">Services</a>
             <a href="{{ route('domains.search') }}" class="hover:text-indigo-700">Domain</a>
@@ -75,7 +93,7 @@
             @if($front && auth()->check())
                 <a href="{{ route(auth()->user()->isAdmin() ? 'admin.dashboard' : 'client.dashboard') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">{{ auth()->user()->isAdmin() ? 'Admin Panel' : 'My Account' }}</a>
             @endif
-            @if($front)<a href="{{ route('free') }}" class="lg:hidden font-semibold text-indigo-700">Free</a>@endif
+            @if($front && ! $smsOnly)<a href="{{ route('free') }}" class="lg:hidden font-semibold text-indigo-700">Free</a>@endif
             @guest
                 <a href="{{ route('login') }}">Login</a>
                 <a href="{{ route('register') }}" class="bg-indigo-700 text-white rounded px-3 py-1.5 font-semibold">Register</a>
@@ -103,7 +121,9 @@
                 <span class="w-6 text-center">{{ $icon }}</span>{{ $l }}
             </a>
         @endforeach
-        @if($smsMenu)
+        @if($smsMenu && config('app.sms_url'))
+            <a href="{{ rtrim(config('app.sms_url'), '/').($admin ? '/admin/sms' : '/client/sms') }}" class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] text-slate-700 hover:bg-slate-50 border-l-4 border-transparent"><span class="w-6 text-center">📨</span>BULK SMS ↗</a>
+        @elseif($smsMenu)
             <details class="group" @if($smsOpen) open @endif>
                 <summary class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] cursor-pointer list-none [&::-webkit-details-marker]:hidden border-l-4 {{ $smsOpen ? 'border-indigo-600 text-indigo-700 font-semibold' : 'border-transparent text-slate-700 hover:bg-slate-50' }}">
                     <span class="w-6 text-center">📨</span>BULK SMS<span class="ml-auto text-xs transition-transform group-open:rotate-90" aria-hidden="true">▶</span>

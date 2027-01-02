@@ -38,6 +38,7 @@ class SmsController extends Controller
 
         return view('client.sms.index', [
             'user' => $user,
+            'unpaidInvoices' => config('app.sms_only') ? $user->invoices()->where('status', 'unpaid')->get() : collect(),
             'stats' => [
                 'today' => $mine()->where('status', 'sent')->where('attempted_at', '>=', today())->count(),
                 'month' => $mine()->where('status', 'sent')->where('attempted_at', '>=', now()->startOfMonth())->count(),

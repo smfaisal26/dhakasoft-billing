@@ -6,7 +6,7 @@
     <h1 class="text-2xl font-bold mb-6">{{ $product->exists ? 'প্রোডাক্ট এডিট' : 'নতুন প্রোডাক্ট' }}</h1>
     <form method="POST" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}" class="space-y-4">@csrf
         <div><label class="block text-sm mb-1">নাম</label><input name="name" value="{{ old('name', $product->name) }}" required class="w-full border rounded-lg px-3 py-2"></div>
-        <div><label class="block text-sm mb-1">টাইপ</label><select id="product-type" name="type" class="w-full border rounded-lg px-3 py-2">@foreach(\App\Models\Product::TYPES as $t => $label)<option value="{{ $t }}" @selected($type === $t)>{{ $label }}</option>@endforeach</select></div>
+        <div><label class="block text-sm mb-1">টাইপ</label><select id="product-type" name="type" class="w-full border rounded-lg px-3 py-2">@foreach(\App\Models\Product::types() as $t => $label)<option value="{{ $t }}" @selected($type === $t)>{{ $label }}</option>@endforeach</select></div>
         <div data-only="sms" @if($type !== 'sms') hidden @endif class="rounded-lg bg-amber-50 p-4 space-y-3">
             <div class="grid grid-cols-2 gap-3">
                 <div><label for="price_once" class="block text-sm mb-1">রিচার্জের পরিমাণ (টাকা)</label><input id="price_once" name="price_once" type="number" step="0.01" min="1" value="{{ old('price_once', $product->price_once ?? $product->price_monthly) }}" placeholder="125000" class="w-full border rounded-lg px-3 py-2"></div>

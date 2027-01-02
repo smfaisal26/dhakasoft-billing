@@ -49,6 +49,6 @@ class ClientMenuController extends Controller
     /** @return list<string> */
     private function selected(Request $request): array
     {
-        return $request->validate(['menus' => 'nullable|array', 'menus.*' => ['string', Rule::in(array_keys(ClientMenu::ITEMS))]])['menus'] ?? [];
+        return $request->validate(['menus' => 'nullable|array', 'menus.*' => ['string', Rule::in(array_keys(ClientMenu::items()))]])['menus'] ?? [];
     }
 }

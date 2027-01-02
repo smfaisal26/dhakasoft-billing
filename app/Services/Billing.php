@@ -295,7 +295,9 @@ class Billing
                 $service->update($updates);
             }
 
-            $this->smsWallet->applyTopup($invoice);
+            if (! config('app.sms_url')) {
+                $this->smsWallet->applyTopup($invoice);
+            }
 
             return true;
         });
@@ -303,6 +305,9 @@ class Billing
             return;
         }
         $this->meta->paid($invoice);
+        if (config('app.sms_url') && ($amount = $invoice->smsTopupAmount()) > 0) {
+            $this->notifyAddress((string) Setting::get('company_email'), 'SMS balance to add - '.$invoice->number, "Invoice {$invoice->number} of {$invoice->user->name} ({$invoice->user->email}) is paid. Add ".self::money($amount).' to the SMS balance of this client at '.config('app.sms_url').'/admin/sms/customers');
+        }
 
         foreach ($invoice->items()->whereNotNull('domain_id')->with('domain.user')->get() as $item) {
             $domain = $item->domain;

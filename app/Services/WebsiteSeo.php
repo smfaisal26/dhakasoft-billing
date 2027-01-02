@@ -17,7 +17,7 @@ class WebsiteSeo
     public static function url(string $page = 'home'): string
     {
         [$route, $parameters] = match (true) {
-            $page === 'home' => ['home', []],
+            $page === 'home', $page === 'bulk-sms' && config('app.sms_only') => ['home', []],
             $page === 'domain' => ['domains.search', []],
             isset(HomeController::PAGES[$page]) => ['packages', ['section' => $page]],
             default => ['services.show', ['service' => $page]],
