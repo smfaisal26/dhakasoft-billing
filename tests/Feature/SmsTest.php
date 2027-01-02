@@ -681,7 +681,11 @@ class SmsTest extends TestCase
         $this->send(['message' => 'বাংলা', 'sender' => '8809640910921']);
         Http::assertSent(fn (Request $r) => $r->method() === 'GET' && $r->data() === ['apikey' => 'MYKEY', 'sender' => '8809640910921', 'msisdn' => '8801711111111', 'smstext' => 'বাংলা', 'smsformat' => 8]);
         $this->assertSame(['sent', '296334'], [SmsMessage::sole()->status, SmsMessage::sole()->reference]);
-        $this->actingAs($this->client)->get(route('client.sms.compose'))->assertSee('8809640910921')->assertDontSee('DHAKA SOFT</option>', false);
+        $this->actingAs($this->client)->get(route('client.sms.compose'))->assertSeeInOrder(['8809640910920</option>', '8809640910921</option>'], false)->assertDontSee('সাধারণ নম্বর থেকে')->assertDontSee('DHAKA SOFT</option>', false);
+        $gateway->update(['default_sender' => '8809640910921']);
+        $this->get(route('client.sms.compose'))->assertSeeInOrder(['8809640910921</option>', '8809640910920</option>'], false);
+        $gateway->update(['default_sender' => 'DHAKA SOFT']); // a brand the client cannot pick by name
+        $this->get(route('client.sms.compose'))->assertSee('সাধারণ নম্বর থেকে');
         $this->send(['sender' => 'DHAKA SOFT'])->assertSessionHas('err');
     }
 
