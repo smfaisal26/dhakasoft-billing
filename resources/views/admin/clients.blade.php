@@ -22,7 +22,7 @@
             <td class="p-3">{{ $c->email }}</td><td class="p-3">{{ $c->phone }}</td><td class="p-3">{{ $c->services_count }}</td>
             @endif
             <td class="p-3">{{ $c->created_at->format('d M Y') }}</td><td class="p-3">@include('partials.status', ['s' => $c->status])@if($smsOnly && ! $c->hasSmsMenu())<div class="text-xs text-rose-700 mt-1">SMS মেনু বন্ধ</div>@endif</td>
-            <td class="p-3"><div class="flex justify-end gap-2">@if($smsOnly)<a href="{{ route('admin.clients.show', $c) }}" class="border rounded-lg px-3 py-1 whitespace-nowrap">ব্যালান্স ও রেট</a>@endif @unless($c->isAdmin())<form method="POST" action="{{ route('admin.clients.login', $c) }}">@csrf<button class="border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg px-3 py-1 whitespace-nowrap">লগইন</button></form><a href="{{ route('admin.clients.delete', $c) }}" class="border border-rose-300 text-rose-700 rounded-lg px-3 py-1">ডিলিট</a>@endunless</div></td>
+            <td class="p-3"><div class="flex justify-end gap-2">@if($smsOnly)<a href="{{ route('admin.clients.show', $c) }}" class="border rounded-lg px-3 py-1 whitespace-nowrap">ব্যালান্স ও রেট</a>@endif @unless($c->isAdmin())<form method="POST" action="{{ route('admin.clients.login', $c) }}">@csrf<button class="border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg px-3 py-1 whitespace-nowrap">প্যানেলে লগইন</button></form><a href="{{ route('admin.clients.delete', $c) }}" class="border border-rose-300 text-rose-700 rounded-lg px-3 py-1">ডিলিট</a>@endunless</div></td>
         </tr>
     @empty
         <tr><td colspan="7" class="p-6 text-center text-slate-500">কোনো ক্লায়েন্ট নেই।</td></tr>

@@ -111,12 +111,15 @@ class SmsSiteTest extends TestCase
         $this->get($page)->assertOk()->assertSee(route('admin.sms.customers.balance', $reseller))->assertSee(route('admin.sms.customers.update', $reseller))
             ->assertSee(route('admin.clients.menus', $reseller))->assertSee('75.00')->assertSee('Cash in hand')->assertSee('Rahim')->assertDontSee('SMS চালু করুন');
         $this->get('/admin/clients')->assertOk()->assertSeeInOrder(['ধরন', 'রেট', 'ব্যালান্স'])->assertSee('0.35')->assertSee($this->admin->email)->assertDontSee(route('admin.clients.delete', $this->admin));
-        $this->get('/admin/clients?role=reseller')->assertOk()->assertSee('Karim Traders')->assertDontSee($this->client->email);
+        $this->get('/admin/clients?role=reseller')->assertOk()->assertSee('Karim Traders')->assertSee(route('admin.clients.login', $reseller))->assertDontSee($this->client->email);
 
         $this->get("/admin/clients/{$this->client->id}")->assertOk()->assertSee('SMS চালু করুন')->assertSee($page);
         $this->post(route('admin.sms.customers.menu', $this->client), ['menu' => 'on']);
         $this->assertTrue($this->client->fresh()->canUseSms());
         $this->get("/admin/clients/{$this->admin->id}")->assertOk()->assertSee(route('admin.sms.customers.balance', $this->admin))->assertDontSee(route('admin.clients.login', $this->admin));
+
+        $this->post(route('admin.clients.login', $reseller))->assertRedirect(route('client.dashboard'));
+        $this->get('/client')->assertOk()->assertSee('আমার ক্লায়েন্ট (রিসেলার)');
     }
 
     public function test_the_billing_site_sends_sms_pages_to_the_sms_site(): void
