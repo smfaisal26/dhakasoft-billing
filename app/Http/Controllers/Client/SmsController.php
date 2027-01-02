@@ -61,8 +61,10 @@ class SmsController extends Controller
             'user' => $user,
             'groups' => SmsGroup::where('user_id', $user->id)->withCount('contacts')->orderBy('name')->get(),
             'templates' => SmsTemplate::where('user_id', $user->id)->orderBy('name')->get(),
-            'senders' => SmsSenderId::where('user_id', $user->id)->where('status', 'approved')->pluck('sender')
-                ->merge(array_diff($gateway?->senderIdsFor($user) ?? [], [$gateway?->default_sender]))->unique(),
+            // The gateway's default number comes first, so it is the one already selected.
+            'senders' => collect($gateway?->senderIdsFor($user))->sortByDesc(fn (string $sender): bool => $sender === $gateway->default_sender)
+                ->merge(SmsSenderId::where('user_id', $user->id)->where('status', 'approved')->pluck('sender'))->unique(),
+            'defaultSender' => $gateway?->default_sender,
             'defaultMasking' => SmsRates::isMasking($gateway?->default_sender),
             'token' => (string) Str::uuid(),
             'maxTyped' => self::MAX_TYPED_NUMBERS,
