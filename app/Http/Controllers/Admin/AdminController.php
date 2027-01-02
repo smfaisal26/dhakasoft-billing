@@ -23,6 +23,10 @@ class AdminController extends Controller
 {
     public function dashboard()
     {
+        if (config('app.sms_only')) {
+            return app(SmsController::class)->index();
+        }
+
         $monthStart = now()->startOfMonth();
 
         return view('admin.dashboard', [

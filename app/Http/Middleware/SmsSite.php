@@ -24,6 +24,9 @@ class SmsSite
         if ($request->routeIs('packages') && $request->route('section') === 'bulk-sms') {
             return redirect()->route('home');
         }
+        if ($request->routeIs('client.sms.index', 'admin.sms.index')) {
+            return redirect()->route($request->routeIs('admin.*') ? 'admin.dashboard' : 'client.dashboard');
+        }
         abort_if($request->routeIs('packages', ...self::CLOSED), 404);
 
         return $next($request);

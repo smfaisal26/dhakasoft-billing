@@ -75,19 +75,21 @@ class SmsSiteTest extends TestCase
 
         $this->actingAs($this->client);
         $this->get('/')->assertOk()->assertSee('Silver')->assertDontSee('Starter Hosting');
-        $this->get('/client')->assertOk()->assertSee('SMS ব্যালান্স')->assertSee('SMS পাঠান')->assertDontSee('আমার সার্ভিস')->assertDontSee('ডোমেইন');
+        $this->get('/client')->assertOk()->assertSee('SMS ব্যালান্স')->assertSee('SMS পাঠান')->assertSee('টেমপ্লেট')->assertDontSee('BULK SMS')->assertDontSee('ওভারভিউ')->assertDontSee('আমার সার্ভিস')->assertDontSee('ডোমেইন');
         $this->get('/client/services')->assertNotFound();
-        foreach (['/client/sms', '/client/sms/send', '/client/invoices', '/client/tickets', '/client/profile', "/client/order/{$this->pack->id}"] as $open) {
+        $this->get('/client/sms')->assertRedirect(route('client.dashboard'));
+        foreach (['/client/sms/send', '/client/invoices', '/client/tickets', '/client/profile', "/client/order/{$this->pack->id}"] as $open) {
             $this->get($open)->assertOk();
         }
 
         $this->actingAs($this->admin);
-        $this->get('/admin')->assertOk()->assertSee('SMS প্যাকেজ')->assertDontSee('TLD দাম')->assertDontSee('সার্ভার');
+        $this->get('/admin')->assertOk()->assertSee('SMS প্যাকেজ')->assertSee('গেটওয়ে / API')->assertSee('কাস্টমারদের মোট ব্যালান্স')->assertDontSee('BULK SMS')->assertDontSee('ওভারভিউ')->assertDontSee('TLD দাম')->assertDontSee('সার্ভার');
         foreach (['services', 'domains', 'tlds', 'servers', 'posts', 'free', 'offer', 'pixel', 'coupons'] as $closed) {
             $this->get("/admin/{$closed}")->assertNotFound();
         }
+        $this->get('/admin/sms')->assertRedirect(route('admin.dashboard'));
         $this->get('/admin/products/new')->assertOk()->assertDontSee('হোস্টিং');
-        foreach (['clients', "clients/{$this->client->id}", 'products', 'menus', 'invoices/new', 'settings', 'sms', 'sms/gateways', 'sms/settings'] as $open) {
+        foreach (['clients', "clients/{$this->client->id}", 'products', 'menus', 'invoices/new', 'settings', 'sms/gateways', 'sms/settings'] as $open) {
             $this->get("/admin/{$open}")->assertOk();
         }
     }

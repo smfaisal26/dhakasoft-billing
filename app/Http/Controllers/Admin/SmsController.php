@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Client\SmsController as ClientSmsController;
 use App\Http\Controllers\Controller;
 use App\Models\InvoiceItem;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\SmsBlock;
 use App\Models\SmsCampaign;
@@ -12,6 +13,7 @@ use App\Models\SmsGateway;
 use App\Models\SmsMessage;
 use App\Models\SmsSenderId;
 use App\Models\SmsTransaction;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Sms\PhoneNumber;
@@ -42,6 +44,9 @@ class SmsController extends Controller
                 'held' => User::sum('sms_balance'),
                 'topup_month' => InvoiceItem::where('sms_topup', true)->whereHas('invoice', fn ($q) => $q->where('status', 'paid')->where('paid_at', '>=', $month))->sum('amount'),
                 'pending_senders' => SmsSenderId::where('status', 'pending')->count(),
+                // The SMS site has this page as its dashboard, so what else waits for the admin is here too.
+                'pending_payments' => config('app.sms_only') ? Payment::where('gateway', 'manual')->where('status', 'pending')->count() : 0,
+                'open_tickets' => config('app.sms_only') ? Ticket::whereIn('status', ['open', 'customer_reply'])->count() : 0,
             ],
             'gateway' => SmsGateway::default(),
             'paused' => SmsGateway::where('active', true)->whereNotNull('paused_reason')->get(),

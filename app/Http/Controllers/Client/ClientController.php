@@ -17,6 +17,9 @@ class ClientController extends Controller
     public function dashboard(Request $request)
     {
         $u = $request->user();
+        if (config('app.sms_only') && $u->hasSmsMenu()) {
+            return app(SmsController::class)->index($request);
+        }
 
         return view('client.dashboard', [
             'activeServices' => $u->services()->where('status', 'active')->count(),

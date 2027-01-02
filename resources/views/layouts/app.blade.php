@@ -46,6 +46,13 @@
 @php($smsMenu = ! $menu ? [] : ($admin
     ? ['admin.sms.index' => 'ওভারভিউ', 'admin.sms.campaigns' => 'সব ক্যাম্পেইন', 'admin.sms.customers' => 'কাস্টমার ও রিসেলার', 'admin.sms.senders' => 'Sender ID', 'admin.sms.gateways' => 'গেটওয়ে / API', 'admin.sms.blocks' => 'ব্লকলিস্ট', 'admin.sms.settings' => 'রেট ও সেটিংস', 'client.sms.compose' => 'নিজে SMS পাঠান ↗']
     : (! auth()->user()->hasSmsMenu() ? [] : array_filter(['client.sms.index' => 'ওভারভিউ', 'client.sms.compose' => 'SMS পাঠান', 'client.sms.campaigns' => 'রিপোর্ট', 'client.sms.groups' => 'কন্টাক্ট গ্রুপ', 'client.sms.templates' => 'টেমপ্লেট', 'client.sms.senders' => 'Sender ID', 'client.sms.topup' => 'টাকা যোগ করুন', 'client.sms.reseller' => auth()->user()->isSmsReseller() ? 'আমার ক্লায়েন্ট (রিসেলার)' : null, 'client.sms.api' => 'ডেভেলপার API']))))
+{{-- The SMS site has no BULK SMS menu: its pages are in the sidebar itself, and its overview is the dashboard. --}}
+@if($smsOnly && $menu)
+@php($smsIcons = ['compose' => '✉️', 'campaigns' => '📊', 'customers' => '💰', 'senders' => '🏷️', 'gateways' => '🔌', 'blocks' => '🚫', 'settings' => '🎚️', 'groups' => '📒', 'templates' => '📝', 'topup' => '💳', 'reseller' => '👥', 'api' => '🧩'])
+@php($smsPages = collect($smsMenu)->except(['admin.sms.index', 'client.sms.index'])->map(fn ($label, $r) => [$label, $smsIcons[\Illuminate\Support\Str::afterLast($r, '.')]])->all())
+@php($menu = array_slice($menu, 0, 1, true) + $smsPages + $menu)
+@php($smsMenu = [])
+@endif
 @php($smsOpen = request()->routeIs('*.sms.*'))
 @php($isActive = fn (string $r): bool => request()->routeIs($r) || request()->routeIs($r.'.*'))
 <div class="{{ $menu ? 'lg:pl-64 print:!pl-0' : '' }}">
@@ -117,7 +124,7 @@
         @if($smsMenu && config('app.sms_url'))
             <a href="{{ rtrim(config('app.sms_url'), '/').($admin ? '/admin/sms' : '/client/sms') }}" class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] text-slate-700 hover:bg-slate-50 border-l-4 border-transparent"><span class="w-6 text-center">📨</span>BULK SMS ↗</a>
         @elseif($smsMenu)
-            <details class="group" @if($smsOpen || $smsOnly) open @endif>
+            <details class="group" @if($smsOpen) open @endif>
                 <summary class="flex items-center gap-3 px-5 py-3 lg:py-2.5 text-[15px] cursor-pointer list-none [&::-webkit-details-marker]:hidden border-l-4 {{ $smsOpen ? 'border-indigo-600 text-indigo-700 font-semibold' : 'border-transparent text-slate-700 hover:bg-slate-50' }}">
                     <span class="w-6 text-center">📨</span>BULK SMS<span class="ml-auto text-xs transition-transform group-open:rotate-90" aria-hidden="true">▶</span>
                 </summary>
