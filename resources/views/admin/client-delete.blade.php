@@ -14,10 +14,10 @@
     @else
         <p class="font-semibold mb-2">ক্লায়েন্টের সাথে এগুলোও মুছে যাবে:</p>
         <ul class="text-sm mb-4">
-            @foreach(['সার্ভিস' => $client->services_count, 'ডোমেইন' => $client->domains_count, 'ইনভয়েস' => $client->invoices_count, 'টিকেট' => $client->tickets_count] as $label => $count)
+            @foreach([...(config('app.sms_only') ? [] : ['সার্ভিস' => $client->services_count, 'ডোমেইন' => $client->domains_count]), 'ইনভয়েস' => $client->invoices_count, 'টিকেট' => $client->tickets_count] as $label => $count)
                 <li class="flex justify-between border-t py-2"><span>{{ $label }}</span><span>{{ $count }}টি</span></li>
             @endforeach
-            <li class="flex justify-between border-t py-2"><span>SMS ব্যালেন্স</span><span>{{ \App\Services\Sms\SmsMoney::format($client->sms_balance) }}</span></li>
+            @unless(config('app.sms_url'))<li class="flex justify-between border-t py-2"><span>SMS ব্যালেন্স</span><span>{{ \App\Services\Sms\SmsMoney::format($client->sms_balance) }}</span></li>@endunless
         </ul>
         @if($received > 0)<p class="bg-amber-100 text-amber-800 rounded-lg px-4 py-3 text-sm mb-4">এই ক্লায়েন্টের পেমেন্ট {{ \App\Services\Billing::money($received) }} আপনার আয়ের হিসাব থেকেও বাদ যাবে। হিসাব রাখতে চাইলে ডিলিট না করে <a href="{{ route('admin.clients.edit', $client) }}" class="text-indigo-600">স্ট্যাটাস Inactive</a> করুন।</p>@endif
         @if($client->sms_clients_count > 0)<p class="bg-amber-100 text-amber-800 rounded-lg px-4 py-3 text-sm mb-4">এই রিসেলারের {{ $client->sms_clients_count }} জন SMS ক্লায়েন্ট সরাসরি আপনার ক্লায়েন্ট হয়ে যাবে।</p>@endif

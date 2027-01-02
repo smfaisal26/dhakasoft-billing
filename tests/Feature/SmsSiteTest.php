@@ -111,6 +111,31 @@ class SmsSiteTest extends TestCase
         $this->get('/hosting')->assertOk();
     }
 
+    public function test_sms_can_no_longer_be_sold_from_the_billing_site(): void
+    {
+        $this->makeData();
+        config(['app.sms_url' => self::SITE]);
+        $this->actingAs($this->admin);
+
+        $this->get("/admin/clients/{$this->client->id}")->assertOk()->assertSee('Starter Hosting')->assertDontSee('Silver');
+        $this->get('/admin/products')->assertOk()->assertDontSee('Silver');
+        $this->post("/admin/clients/{$this->client->id}/services", ['product_id' => $this->pack->id])->assertNotFound();
+        $this->post('/admin/products', ['name' => 'Gold', 'type' => 'sms', 'price_once' => 500, 'sms_rate' => 0.3, 'sms_masking' => 0])->assertSessionHasErrors('type');
+        $this->assertSame(0, Invoice::count());
+    }
+
+    public function test_a_resellers_client_has_nothing_to_order_on_the_sms_site(): void
+    {
+        $this->makeData();
+        config(['app.sms_only' => true]);
+        $reseller = User::factory()->create();
+        $this->client->forceFill(['sms_parent_id' => $reseller->id])->save();
+
+        $this->actingAs($this->client)->get('/client')->assertOk()->assertDontSee('নতুন অর্ডার');
+        $this->get('/')->assertRedirect(route('client.dashboard'));
+        $this->actingAs($reseller)->get('/client')->assertSee('নতুন অর্ডার');
+    }
+
     public function test_the_billing_site_no_longer_sends_sms_or_adds_balance(): void
     {
         $this->makeData();
@@ -139,7 +164,10 @@ class SmsSiteTest extends TestCase
         $this->post('/smsapiv3', ['apikey' => 'K', 'smstext' => 'Hi'], ['Content-Type' => 'multipart/form-data']);
         $this->call('POST', '/api/v1/sms/send', server: ['HTTP_AUTHORIZATION' => 'Bearer KEY', 'CONTENT_TYPE' => 'application/json'], content: '{"to":"01711111111"}');
 
-        Http::assertSentCount(3);
+        $this->call('GET', '/api/v1/sms/balance', server: ['CONTENT_TYPE' => 'application/json'], content: '{"api_key":"KEY"}');
+
+        Http::assertSentCount(4);
+        Http::assertSent(fn (Request $r): bool => $r->method() === 'GET' && $r->body() === '{"api_key":"KEY"}');
         Http::assertSent(fn (Request $r): bool => $r->method() === 'GET' && $r->url() === self::SITE.'/smsapiv3?apikey=K&msisdn=01711111111&smstext=Hi%20there');
         Http::assertSent(fn (Request $r): bool => $r->method() === 'POST' && str_ends_with($r->url(), '/smsapiv3') && $r['smstext'] === 'Hi');
         Http::assertSent(fn (Request $r): bool => $r->url() === self::SITE.'/api/v1/sms/send' && $r->hasHeader('Authorization', 'Bearer KEY') && $r->body() === '{"to":"01711111111"}');

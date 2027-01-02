@@ -25,7 +25,11 @@ class Product extends Model
     /** @return array<string, string> the types this installation sells */
     public static function types(): array
     {
-        return config('app.sms_only') ? [self::SMS => self::TYPES[self::SMS]] : self::TYPES;
+        if (config('app.sms_only')) {
+            return [self::SMS => self::TYPES[self::SMS]];
+        }
+
+        return config('app.sms_url') ? array_diff_key(self::TYPES, [self::SMS => '']) : self::TYPES;
     }
 
     protected $fillable = ['name', 'type', 'module', 'server_id', 'package_name', 'description', 'price_monthly', 'price_yearly', 'price_once', 'setup_fee', 'requires_domain', 'active', 'sort', 'sms_rate', 'sms_masking', 'sms_validity'];
