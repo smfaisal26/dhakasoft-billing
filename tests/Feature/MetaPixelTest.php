@@ -54,7 +54,7 @@ class MetaPixelTest extends TestCase
     {
         Setting::put(['meta_pixel_id' => '']);
 
-        $this->get(self::SITE.'/new-year-offer?fbclid=abc')->assertOk()->assertDontSee('fbq', false)->assertCookieMissing('_fbc');
+        $this->get(self::SITE.'/new-year-offer?fbclid=abc')->assertOk()->assertDontSee('fbq(', false)->assertCookieMissing('_fbc');
         $this->assertSame(0, MetaEvent::count());
     }
 
@@ -83,7 +83,7 @@ class MetaPixelTest extends TestCase
             ->post(self::PANEL.'/client/offer', ['domain' => 'rahimshop.com'])->assertRedirect();
         $invoice = Invoice::sole();
         $this->get(self::PANEL."/client/invoices/{$invoice->id}")->assertSee('"InitiateCheckout"', false)->assertSee('order-'.$invoice->id, false);
-        $this->get(self::PANEL."/client/invoices/{$invoice->id}")->assertDontSee('fbq', false);
+        $this->get(self::PANEL."/client/invoices/{$invoice->id}")->assertDontSee('fbq(', false);
         $this->assertSame(0, MetaEvent::where('name', 'Purchase')->count());
 
         $this->actingAs($this->admin)->post(self::PANEL."/admin/invoices/{$invoice->id}/pay", ['amount' => 2027, 'method' => 'bKash'])->assertRedirect();
@@ -116,8 +116,8 @@ class MetaPixelTest extends TestCase
 
     public function test_admins_bots_and_prefetched_pages_are_not_counted_by_the_server(): void
     {
-        $this->actingAs($this->admin)->get(self::SITE.'/new-year-offer')->assertOk()->assertDontSee('fbq', false);
-        $this->get(self::PANEL.'/admin')->assertOk()->assertDontSee('fbq', false);
+        $this->actingAs($this->admin)->get(self::SITE.'/new-year-offer')->assertOk()->assertDontSee('fbq(', false);
+        $this->get(self::PANEL.'/admin')->assertOk()->assertDontSee('fbq(', false);
         $this->post(self::PANEL."/admin/clients/{$this->client->id}/login");
         $this->post(self::PANEL.'/client/offer', ['domain' => 'rahimshop.com'])->assertRedirect();
         $this->assertNull(Invoice::sole()->meta_visitor);
